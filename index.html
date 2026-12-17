@@ -5,14 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>M2Droit — Accueil · Tous les masters</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap"
-    rel="stylesheet">
 
   <!-- Feuilles de style -->
-  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/main.css?v=26">
 </head>
 
 <body>
@@ -22,7 +17,7 @@
     <header class="header-nav" role="banner">
       <div class="header-container">
         <a href="index.html" class="header-brand" aria-label="M2Droit - Retour à l'accueil">
-          <img src="assets/logo-circle.svg" alt="Logo M2Droit" class="header-logo" width="62" height="62">
+          <img src="assets/images/logo-header.png" alt="Logo M2Droit" class="header-logo" width="62" height="62">
           <span class="brand-title">M2Droit</span>
         </a>
 
@@ -32,7 +27,7 @@
               <a href="#catalogue" class="nav-link">Catégories</a>
             </li>
             <li class="nav-item">
-              <a href="#carte" class="nav-link">Carte des masters</a>
+              <a href="carte.html" class="nav-link">Carte des masters</a>
             </li>
           </ul>
         </nav>
@@ -40,51 +35,47 @@
     </header>
 
     <main id="main-content">
-      <!-- 2. Bannière Image d'illustration / Hero Section -->
-      <section class="hero-section" aria-label="Illustration de présentation">
-        <img src="assets/hero-banner.svg" alt="Bannière d'illustration M2Droit" class="hero-image" width="1512"
-          height="288">
-      </section>
-
       <!-- 3. Section Recherche avec Bandeau de filtres -->
       <section class="search-section" aria-labelledby="search-heading">
         <div class="search-container">
-          <h1 id="search-heading" class="section-title">Rechercher un Master de droit</h1>
+          <!-- Titre et mascotte M2Droit (assets/images/mascotte-hero.png : version recadrée et allégée de "mascotte vignette 2.webp") -->
+          <div class="search-header">
+            <h1 id="search-heading" class="section-title">Rechercher un Master de droit</h1>
+            <img src="assets/images/mascotte-hero.png" alt="" class="search-mascotte" width="437" height="600">
+          </div>
 
           <form id="search-form" class="search-card" role="search" aria-label="Formulaire de recherche de masters">
             <!-- Ligne 1 : Filtres -->
             <div class="filters-row">
-              <!-- Filtre Localisation -->
+              <!-- Filtre Ville -->
               <div class="filter-group">
-                <label for="filter-location" class="filter-label">Localisation</label>
+                <label for="filter-ville" class="filter-label">Ville</label>
                 <div class="filter-input-wrap">
-                  <input type="text" id="filter-location" name="location" class="filter-input"
-                    placeholder="Ex : Bordeaux...." autocomplete="off">
+                  <input type="text" id="filter-ville" name="ville" class="filter-input"
+                    placeholder="Ex : Bordeaux..." autocomplete="off" list="villes-list">
+                  <datalist id="villes-list"></datalist>
                 </div>
               </div>
 
-              <!-- Filtre Alternance -->
+              <!-- Filtre Mention (options remplies par main.js à partir des formations chargées) -->
               <div class="filter-group">
-                <label for="filter-alternance" class="filter-label">Alternance</label>
+                <label for="filter-mention" class="filter-label">Mention</label>
                 <div class="filter-input-wrap">
-                  <select id="filter-alternance" name="alternance" class="filter-select">
-                    <option value="">Avec ou sans alternance</option>
-                    <option value="avec">Avec alternance</option>
-                    <option value="sans">Sans alternance</option>
+                  <select id="filter-mention" name="mention" class="filter-select" disabled>
+                    <option value="">Toutes les mentions</option>
                   </select>
                   <span class="select-arrow" aria-hidden="true">&#x2304;</span>
                 </div>
               </div>
 
-              <!-- Filtre Prix -->
+              <!-- Filtre Formation précédente (options remplies par main.js) -->
               <div class="filter-group">
-                <label for="filter-prix" class="filter-label">Prix</label>
+                <label for="filter-formation-precedente" class="filter-label">Formation précédente</label>
                 <div class="filter-input-wrap">
-                  <select id="filter-prix" name="prix" class="filter-select">
-                    <option value="">Sélectionnez un prix</option>
-                    <option value="public">Universités publiques (droit d'inscription légal)</option>
-                    <option value="prive">Établissements conventionnés / privés</option>
+                  <select id="filter-formation-precedente" name="formation-precedente" class="filter-select" disabled>
+                    <option value="">Toutes les formations précédentes</option>
                   </select>
+                  <span class="select-arrow" aria-hidden="true">&#x2304;</span>
                 </div>
               </div>
             </div>
@@ -105,17 +96,54 @@
         </div>
       </section>
 
+      <!-- Les masters en chiffres : deux graphiques ECharts côte à côte (remplis par main.js) -->
+      <section id="promos" class="promos-section" aria-labelledby="promos-heading">
+        <div class="promos-container">
+          <h2 id="promos-heading" class="catalogue-title">Les masters en chiffres</h2>
+
+          <div class="promos-grid">
+            <!-- Typologie des masters par taille de promo (diagramme en anneau) -->
+            <article class="promos-card" aria-labelledby="promos-taille-heading">
+              <h3 id="promos-taille-heading" class="promos-card-title">Taille des promos</h3>
+              <p class="promos-card-intro">Répartition des formations selon leur nombre de places.</p>
+              <div id="promos-chart" class="promos-chart" role="img"
+                aria-label="Diagramme en anneau : nombre de formations par taille de promo">
+                <p class="promos-message">Chargement des statistiques...</p>
+              </div>
+            </article>
+
+            <!-- Top 10 des parcours les plus demandés en sciences politiques (barres horizontales) -->
+            <article class="promos-card" aria-labelledby="top-scpo-heading">
+              <h3 id="top-scpo-heading" class="promos-card-title">Top 10 des parcours les plus demandés en sciences politiques</h3>
+              <p class="promos-card-intro">Nombre de candidats par parcours, secteur disciplinaire « Sciences politiques ».</p>
+              <div id="top-scpo-chart" class="promos-chart" role="img"
+                aria-label="Diagramme en barres : les 10 parcours de sciences politiques ayant reçu le plus de candidatures">
+                <p class="promos-message">Chargement des statistiques...</p>
+              </div>
+            </article>
+          </div>
+          <p class="promos-caption">Données Mon Master, campagne la plus récente. Une formation correspond à un parcours (un identifiant Mon Master).</p>
+        </div>
+      </section>
+
       <!-- 4. Section Contenu : Tous les masters -->
       <section id="catalogue" class="catalogue-section" aria-labelledby="catalogue-heading">
         <div class="catalogue-container">
-          <h2 id="catalogue-heading" class="catalogue-title">Tous les masters</h2>
+          <div class="catalogue-header">
+            <h2 id="catalogue-heading" class="catalogue-title">Tous les masters</h2>
+            <!-- Nombre de masters correspondant à la recherche (rempli par main.js) -->
+            <p id="catalogue-count" class="catalogue-count" aria-live="polite" hidden></p>
+          </div>
 
           <div class="masters-grid" id="masters-grid">
-            <!-- Rempli dynamiquement par main.js via l'API REST -->
-            <div id="loading-indicator" style="grid-column: 1 / -1; text-align: center; padding: 40px;">
-              <p style="color: #695a50; font-family: 'Inter', sans-serif;">Chargement des masters depuis l'API...</p>
+            <!-- Rempli dynamiquement par main.js au clic sur "Afficher tous les masters" ou lors d'une recherche -->
+            <div id="loading-indicator" class="no-results" style="display: block;">
+              <h3>Découvrez les Masters de droit</h3>
+              <p>Utilisez les filtres ci-dessus ou cliquez sur « Afficher tous les masters » pour afficher les formations.</p>
             </div>
           </div>
+
+          <nav id="pagination-container" class="pagination-container" aria-label="Pagination des masters" style="display: none;"></nav>
         </div>
       </section>
     </main>
@@ -128,18 +156,6 @@
       </div>
     </footer>
 
-  </div>
-
-  <!-- Modal Détails du Master (En savoir plus) -->
-  <div id="master-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-content">
-      <button type="button" id="modal-close-btn" class="modal-close-btn"
-        aria-label="Fermer la fenêtre">&times;</button>
-      <h3 id="modal-title" class="modal-title">Détails de la formation</h3>
-      <div id="modal-body" class="modal-body">
-        <!-- Rempli dynamiquement par JS -->
-      </div>
-    </div>
   </div>
 
   <!-- Modal RGPD -->
@@ -170,11 +186,12 @@
 
   <!-- Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-  <script src="scripts/storage.js"></script>
-  <script src="scripts/network.js"></script>
-  <script src="scripts/visDataPreprocessor.js"></script>
-  <script src="scripts/visualisations.js"></script>
-  <script src="scripts/main.js"></script>
+  <script src="scripts/storage.js?v=3"></script>
+  <script src="scripts/network.js?v=20"></script>
+  <script src="scripts/visDataPreprocessor.js?v=25"></script>
+  <script src="scripts/visualisations.js?v=30"></script>
+  <script src="scripts/cards.js?v=1"></script>
+  <script src="scripts/main.js?v=26"></script>
 </body>
 
 </html>

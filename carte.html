@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>M2Droit — Carte des masters</title>
+
+  <!-- Feuilles de style -->
+  <link rel="stylesheet" href="css/main.css?v=26">
+</head>
+
+<body>
+  <div class="site-wrapper">
+
+    <!-- 1. Navigation / En-tête -->
+    <header class="header-nav" role="banner">
+      <div class="header-container">
+        <a href="index.html" class="header-brand" aria-label="M2Droit - Retour à l'accueil">
+          <img src="assets/images/logo-header.png" alt="Logo M2Droit" class="header-logo" width="62" height="62">
+          <span class="brand-title">M2Droit</span>
+        </a>
+
+        <nav class="main-navigation" role="navigation" aria-label="Navigation principale">
+          <ul class="nav-menu">
+            <li class="nav-item">
+              <a href="index.html#catalogue" class="nav-link">Catégories</a>
+            </li>
+            <li class="nav-item active">
+              <a href="carte.html" class="nav-link" aria-current="page">Carte des masters</a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content" class="carte-page">
+      <!-- 2. Carte des masters : carte interactive à gauche, liste des cartes de masters à droite -->
+      <section class="carte-section" aria-labelledby="carte-heading">
+        <h1 id="carte-heading" class="catalogue-title carte-title">Parcourez la map</h1>
+
+        <div class="carte-panel">
+          <!-- Carte interactive (ECharts, scripts/carte.js) : un pointeur par ville -->
+          <div class="carte-map-wrap">
+            <div id="carte-map" class="carte-map" role="region" aria-label="Carte des masters : un pointeur par ville">
+              <p class="carte-map-message">Chargement de la carte...</p>
+            </div>
+
+            <!-- Zoom et retour à la vue de départ (affichés une fois la carte chargée) -->
+            <div id="carte-zoom" class="carte-zoom" role="group" aria-label="Zoom de la carte" hidden>
+              <button type="button" id="carte-zoom-plus" class="carte-zoom-btn" aria-label="Zoomer" title="Zoomer">+</button>
+              <button type="button" id="carte-zoom-moins" class="carte-zoom-btn" aria-label="Dézoomer" title="Dézoomer">&minus;</button>
+              <button type="button" id="carte-zoom-reset" class="carte-zoom-btn" aria-label="Revenir à la vue de départ"
+                title="Revenir à la vue de départ">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7"></path>
+                  <polyline points="3 3 3 8 8 8"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Liste des masters (remplie par scripts/carte.js, filtrable via MAINAPP.carte.afficherFormations) -->
+          <div class="carte-liste-wrap">
+            <div class="carte-liste-entete">
+              <p id="carte-count" class="carte-count" aria-live="polite"></p>
+              <button type="button" id="carte-reset" class="carte-reset" hidden>Voir tous les masters</button>
+            </div>
+            <p id="carte-aide" class="carte-aide">Cliquez sur un pointeur pour n'afficher que les masters de la ville. Zoomez sur la carte pour séparer les pointeurs proches.</p>
+            <div id="carte-liste" class="carte-liste" tabindex="0" aria-label="Liste des masters">
+              <p class="carte-liste-message">Chargement des masters...</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 3. Pied de page (Footer) -->
+    <footer class="site-footer" role="contentinfo">
+      <div class="footer-container">
+        <a href="index.html" class="footer-brand">M2Droit</a>
+        <a href="#rgpd" id="rgpd-link" class="footer-link">RGPD</a>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Modal RGPD -->
+  <div id="rgpd-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rgpd-title">
+    <div class="modal-content">
+      <button type="button" id="rgpd-close-btn" class="modal-close-btn"
+        aria-label="Fermer la fenêtre">&times;</button>
+      <h3 id="rgpd-title" class="modal-title">Protection des données (RGPD)</h3>
+      <div class="modal-body">
+        <p style="margin-bottom: 14px;">
+          Conformément au Règlement Général sur la Protection des Données (RGPD) et à la loi Informatique et
+          Libertés, le portail <strong>M2Droit</strong> s'engage à garantir la confidentialité et la sécurité de
+          vos données personnelles.
+        </p>
+        <p style="margin-bottom: 14px;">
+          <strong>Finalités du traitement :</strong> Les informations recueillies sur ce site ont pour seul but de
+          faciliter la recherche et l'orientation des étudiants vers les formations de Master 2 en droit. Aucune
+          donnée personnelle n'est commercialisée ni transmise à des tiers sans votre consentement explicite.
+        </p>
+        <p style="margin-bottom: 14px;">
+          <strong>Vos droits :</strong> Vous disposez d'un droit d'accès, de rectification, de portabilité et de
+          suppression de vos données personnelles en contactant le délégué à la protection des données (DPO) de la
+          plateforme.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="scripts/storage.js?v=3"></script>
+  <script src="scripts/network.js?v=20"></script>
+  <script src="scripts/visDataPreprocessor.js?v=25"></script>
+  <script src="scripts/visualisations.js?v=30"></script>
+  <script src="scripts/cards.js?v=1"></script>
+  <script src="scripts/carte.js?v=4"></script>
+</body>
+
+</html>

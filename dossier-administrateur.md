@@ -64,7 +64,7 @@ Mans Université".
 
     2.3. Configuration de l'environnement
 
-Pour fonctionner, l'application nécessite la configuration des paramètres suivants :
+Pour fonctionner, l'appliccation nécessite la configuration des paramètres suivants :
 ● URL de l'API REST interne : adresse du serveur hébergeant les formations
 et les candidatures.
 ● Clé et URL de l'API externe (Rest OpenData) : paramètres de connexion

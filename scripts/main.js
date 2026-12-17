@@ -116,54 +116,331 @@
      ========================================================================== */
 
   /**
-   * Génère le code HTML d'une carte de Master conforme à la maquette Figma
-   * @param {Object} master - Données normalisées du master
+   * Génère le code HTML d'une carte de Master (fonction partagée avec carte.html, voir scripts/cards.js)
+   * @param {Object} master - Formation regroupée (vizDataPreprocessor.grouperParcoursParFormation)
    * @returns {string} Markup HTML de l'élément article
    */
   function renderMasterCard(master) {
-    return `
-      <article class="master-card" data-ifc="${master.ifc}">
-        <div class="card-logo-container">
-          <img src="assets/card-placeholder.svg" alt="Logo de la formation" class="card-logo-img" width="334" height="138">
-        </div>
-        <div class="card-mention-secteur">
-          <div class="card-field">
-            <span class="field-label">MENTION</span>
-            <span class="field-value">${master.mention || "Intitulé de la mention"}</span>
-          </div>
-          <div class="card-field">
-            <span class="field-label">SECTEUR DISCIPLINAIRE</span>
-            <span class="field-value">${master.secteurDisciplinaire || "Nom du secteur disciplinaire"}</span>
-          </div>
-        </div>
-        <div class="card-localisation-box">
-          <div class="card-localisation-row">
-            <div class="card-loc-field">
-              <span class="field-label">ACADÉMIE</span>
-              <span class="field-value">${master.acad || "Nom de l\u2019académie"}</span>
-            </div>
-            <div class="card-loc-field">
-              <span class="field-label">VILLE</span>
-              <span class="field-value">${master.ville || "Nom de la ville"}</span>
-            </div>
-            <div class="card-loc-field">
-              <span class="field-label">RÉGION</span>
-              <span class="field-value">${master.region || "Nom de la région"}</span>
-            </div>
-          </div>
-        </div>
-        <button type="button" class="btn-more" data-ifc="${master.ifc}">en savoir plus</button>
-      </article>
-    `;
+    return window.MAINAPP.cards.renderMasterCard(master);
+  }
+
+  // État d'affichage du catalogue et pagination (4 lignes de 3 masters = 12 par page)
+  var hasClickedShowAll = false;
+  var isFormationsLoaded = false;
+  var ITEMS_PER_PAGE = 12;
+  var currentFormations = [];
+  var currentPage = 1;
+
+  // Clé de sessionStorage de l'état du catalogue (filtres, "tous les masters", page) :
+  // permet de retrouver ses résultats en revenant de la page détail master.html
+  var CATALOGUE_STATE_KEY = 'm2droit.catalogue';
+
+  // Filtres du bandeau de recherche (ids des champs dans index.html)
+  var FILTER_IDS = {
+    ville: 'filter-ville',
+    mention: 'filter-mention',
+    formationPrecedente: 'filter-formation-precedente'
+  };
+
+  // Valeurs de filtres restaurées en attente : les listes déroulantes ne sont remplies qu'après le chargement des données
+  var pendingFilterValues = null;
+
+  // Formations précédentes ayant reçu au moins une proposition d'admission, par IFC (chargé après les formations)
+  var filieresAdmisesByIfc = null;
+
+  /**
+   * Lit les valeurs courantes des filtres
+   * @returns {{ville: string, mention: string, formationPrecedente: string}}
+   */
+  function getFilterValues() {
+    var valeurs = {};
+    Object.keys(FILTER_IDS).forEach(function (cle) {
+      var el = document.getElementById(FILTER_IDS[cle]);
+      valeurs[cle] = el ? el.value : '';
+    });
+    return valeurs;
   }
 
   /**
-   * Affiche la liste des formations dans le conteneur de grille
-   * @param {Array<Object>} formations
+   * Modifie les valeurs des filtres (une valeur absente des options d'une liste déroulante est ignorée par le navigateur)
+   * @param {Object} valeurs - { ville, mention, formationPrecedente }
    */
-  function renderCatalogue(formations) {
+  function setFilterValues(valeurs) {
+    Object.keys(FILTER_IDS).forEach(function (cle) {
+      var el = document.getElementById(FILTER_IDS[cle]);
+      if (el) el.value = (valeurs && valeurs[cle]) || '';
+    });
+  }
+
+  /**
+   * Indique si au moins un filtre est renseigné
+   * @param {Object} valeurs - résultat de getFilterValues()
+   * @returns {boolean}
+   */
+  function hasActiveFilter(valeurs) {
+    return Boolean(valeurs.ville.trim() || valeurs.mention || valeurs.formationPrecedente);
+  }
+
+  /**
+   * Normalise un texte pour la recherche : minuscules, sans accents, tirets et espaces unifiés
+   * (ex. "Saint-Étienne" et "saint etienne" correspondent). "Saint"/"Sainte" deviennent "st"/"ste",
+   * comme dans les noms de villes de l'API ("ST DENIS").
+   * @param {string} texte
+   * @returns {string}
+   */
+  function normaliserTexte(texte) {
+    return String(texte || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[-'’\s]+/g, ' ')
+      .replace(/\bsainte\b/g, 'ste')
+      .replace(/\bsaint\b/g, 'st')
+      .trim();
+  }
+
+  /**
+   * Remplit une liste déroulante de filtre et l'active
+   * @param {string} id - id du <select>
+   * @param {Array<{value: string, label: string}>} options
+   */
+  function remplirSelect(id, options) {
+    var select = document.getElementById(id);
+    if (!select) return;
+    var premiere = select.options[0];
+    select.innerHTML = '';
+    if (premiere) select.appendChild(premiere);
+    options.forEach(function (opt) {
+      var option = document.createElement('option');
+      option.value = opt.value;
+      option.textContent = opt.label;
+      select.appendChild(option);
+    });
+    select.disabled = false;
+  }
+
+  /**
+   * Mémorise l'état courant du catalogue (filtres saisis, clic sur "Afficher tous les masters", page affichée)
+   */
+  function saveCatalogueState() {
+    var { storage } = window.MAINAPP;
+    // Tant que des valeurs restaurées attendent leurs options, ce sont elles qui comptent
+    var valeurs = pendingFilterValues || getFilterValues();
+    storage.setSession(CATALOGUE_STATE_KEY, {
+      ville: valeurs.ville,
+      mention: valeurs.mention,
+      formationPrecedente: valeurs.formationPrecedente,
+      showAll: hasClickedShowAll,
+      page: currentPage
+    });
+  }
+
+  /**
+   * Restaure l'état du catalogue mémorisé (valeurs des filtres et clic sur "Afficher tous les masters").
+   * La ville est remise tout de suite ; les listes déroulantes le seront une fois leurs options chargées.
+   * @returns {number|null} page à réafficher, ou null s'il n'y a rien à restaurer
+   */
+  function restoreCatalogueState() {
+    var { storage } = window.MAINAPP;
+    var state = storage.getSession(CATALOGUE_STATE_KEY);
+    if (!state) return null;
+
+    var valeurs = {
+      ville: state.ville || '',
+      mention: state.mention || '',
+      formationPrecedente: state.formationPrecedente || ''
+    };
+    var villeInput = document.getElementById(FILTER_IDS.ville);
+    if (villeInput) villeInput.value = valeurs.ville;
+    if (valeurs.mention || valeurs.formationPrecedente) {
+      pendingFilterValues = valeurs;
+    }
+    hasClickedShowAll = Boolean(state.showAll);
+
+    return (hasClickedShowAll || hasActiveFilter(valeurs)) ? (state.page || 1) : null;
+  }
+
+  /**
+   * Masque et vide le conteneur de pagination
+   */
+  function hidePagination() {
+    var paginationEl = document.getElementById('pagination-container');
+    if (paginationEl) {
+      paginationEl.style.display = 'none';
+      paginationEl.innerHTML = '';
+    }
+  }
+
+  /**
+   * Construit la liste des numéros de page à afficher (avec ellipses si beaucoup de pages)
+   * @param {number} page - Page courante
+   * @param {number} totalPages - Nombre total de pages
+   * @returns {Array<number|string>}
+   */
+  function buildPageNumbers(page, totalPages) {
+    if (totalPages <= 7) {
+      var pages = [];
+      for (var i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+      return pages;
+    }
+
+    var result = [1];
+    if (page > 3) {
+      result.push('...');
+    }
+
+    var start = Math.max(2, page - 1);
+    var end = Math.min(totalPages - 1, page + 1);
+    for (var j = start; j <= end; j++) {
+      result.push(j);
+    }
+
+    if (page < totalPages - 2) {
+      result.push('...');
+    }
+    result.push(totalPages);
+    return result;
+  }
+
+  /**
+   * Affiche les boutons de pagination sous la grille des masters
+   * @param {number} totalItems - Nombre total de masters dans la liste courante
+   * @param {number} page - Page courante (1-based)
+   * @param {number} totalPages - Nombre total de pages
+   */
+  function renderPagination(totalItems, page, totalPages) {
+    var paginationEl = document.getElementById('pagination-container');
+    if (!paginationEl) return;
+
+    if (totalPages <= 1) {
+      hidePagination();
+      return;
+    }
+
+    var items = buildPageNumbers(page, totalPages);
+    var html = '<div class="pagination-controls">';
+
+    html += '<button type="button" class="pagination-btn" data-page="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + ' aria-label="Page précédente">Précédent</button>';
+
+    items.forEach(function (item) {
+      if (item === '...') {
+        html += '<span class="pagination-ellipsis" aria-hidden="true">…</span>';
+      } else {
+        var isActive = item === page;
+        html += '<button type="button" class="pagination-btn' + (isActive ? ' active' : '') + '" data-page="' + item + '"' + (isActive ? ' aria-current="page"' : '') + '>' + item + '</button>';
+      }
+    });
+
+    html += '<button type="button" class="pagination-btn" data-page="' + (page + 1) + '"' + (page >= totalPages ? ' disabled' : '') + ' aria-label="Page suivante">Suivant</button>';
+    html += '</div>';
+    html += '<div class="pagination-info">Page ' + page + ' sur ' + totalPages + ' (' + totalItems + ' masters)</div>';
+
+    paginationEl.innerHTML = html;
+    paginationEl.style.display = 'flex';
+
+    paginationEl.querySelectorAll('.pagination-btn[data-page]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (btn.disabled) return;
+        var targetPage = parseInt(btn.dataset.page, 10);
+        if (!isNaN(targetPage) && targetPage !== currentPage) {
+          renderCatalogue(currentFormations, targetPage);
+          var catalogueEl = document.getElementById('catalogue');
+          if (catalogueEl) {
+            catalogueEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }
+      });
+    });
+  }
+
+  /**
+   * Affiche à côté du titre du catalogue le nombre de masters correspondant à la recherche (toutes pages confondues)
+   * @param {number|null} total - nombre de masters, ou null pour masquer le compteur (aucune liste affichée)
+   */
+  function updateCatalogueCount(total) {
+    var countEl = document.getElementById('catalogue-count');
+    if (!countEl) return;
+    if (total === null) {
+      countEl.hidden = true;
+      countEl.textContent = '';
+      return;
+    }
+    countEl.textContent = total.toLocaleString('fr-FR') + (total > 1 ? ' masters' : ' master');
+    countEl.hidden = false;
+  }
+
+  /**
+   * Affiche l'état initial (ou de chargement) sans montrer les cartes
+   * @param {boolean} isLoading - True si un chargement API est en cours
+   */
+  /**
+   * Affiche ou masque la section des graphiques (#promos) : masquée seulement au clic sur « Rechercher », réaffichée sur l'écran d'invite
+   * @param {boolean} visible
+   */
+  function afficherGraphiques(visible) {
+    var section = document.getElementById('promos');
+    if (!section) return;
+    section.hidden = !visible;
+    // Un graphique ECharts créé pendant que la section était masquée a une taille nulle : on le redimensionne
+    if (visible && typeof echarts !== 'undefined') {
+      ['promos-chart', 'top-scpo-chart'].forEach(function (id) {
+        var el = document.getElementById(id);
+        var chart = el && echarts.getInstanceByDom(el);
+        if (chart) chart.resize();
+      });
+    }
+  }
+
+  /**
+   * Affiche ou masque la section « Tous les masters » (#catalogue), cachée tant qu'aucun résultat n'est affiché
+   * @param {boolean} visible
+   */
+  function afficherCatalogue(visible) {
+    var catalogue = document.getElementById('catalogue');
+    if (catalogue) catalogue.hidden = !visible;
+  }
+
+  function renderInitialPrompt(isLoading) {
     const gridEl = document.getElementById('masters-grid');
     if (!gridEl) return;
+
+    hidePagination();
+    updateCatalogueCount(null);
+    afficherGraphiques(true);
+    afficherCatalogue(false);
+
+    if (isLoading) {
+      gridEl.innerHTML = `
+        <div id="loading-indicator" style="grid-column: 1 / -1; text-align: center; padding: 40px;">
+          <p style="color: #695a50; font-family: var(--font-body);">Chargement des masters depuis l'API...</p>
+        </div>
+      `;
+    } else {
+      currentPage = 1;
+      saveCatalogueState();
+      gridEl.innerHTML = `
+        <div id="loading-indicator" class="no-results" style="display: block;">
+          <h3>Découvrez les Masters de droit</h3>
+          <p>Utilisez les filtres ci-dessus ou cliquez sur « Afficher tous les masters » pour afficher les formations.</p>
+        </div>
+      `;
+    }
+  }
+
+  /**
+   * Affiche une page de formations (4 lignes de 3 masters = 12 max) dans la grille
+   * @param {Array<Object>} formations
+   * @param {number} [page=1] - Numéro de page à afficher
+   */
+  function renderCatalogue(formations, page) {
+    const gridEl = document.getElementById('masters-grid');
+    if (!gridEl) return;
+
+    currentFormations = Array.isArray(formations) ? formations : [];
+    updateCatalogueCount(currentFormations.length);
+    afficherCatalogue(true);
 
     // HTML du bloc "aucun résultat"
     const noResultsHtml = `
@@ -176,7 +453,8 @@
       </div>
     `;
 
-    if (!formations || formations.length === 0) {
+    if (currentFormations.length === 0) {
+      hidePagination();
       gridEl.innerHTML = noResultsHtml;
       const emptyResetBtn = document.getElementById('btn-reset-empty');
       if (emptyResetBtn) {
@@ -186,17 +464,26 @@
       }
       const nr = document.getElementById('no-results');
       if (nr) nr.style.display = 'block';
+      currentPage = 1;
+      saveCatalogueState();
       return;
     }
 
-    gridEl.innerHTML = formations.map(renderMasterCard).join('') + noResultsHtml;
+    var totalPages = Math.max(1, Math.ceil(currentFormations.length / ITEMS_PER_PAGE));
+    currentPage = Math.min(Math.max(1, page || 1), totalPages);
 
-    // Réattacher les écouteurs sur les boutons "en savoir plus"
-    gridEl.querySelectorAll('.btn-more').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var ifc = btn.dataset.ifc;
-        openMasterDetailsModal(ifc);
-      });
+    var startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    var pageFormations = currentFormations.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+
+    gridEl.innerHTML = pageFormations.map(renderMasterCard).join('') + noResultsHtml;
+
+    // Logo indisponible sur Mon Master : revenir à l'image par défaut de la maquette
+    gridEl.querySelectorAll('.card-logo-etab').forEach(function (img) {
+      img.addEventListener('error', function () {
+        img.classList.remove('card-logo-etab');
+        img.alt = '';
+        img.src = 'assets/card-placeholder.svg';
+      }, { once: true });
     });
 
     var emptyResetBtn = document.getElementById('btn-reset-empty');
@@ -205,193 +492,62 @@
         document.getElementById('btn-all-masters')?.click();
       });
     }
+
+    renderPagination(currentFormations.length, currentPage, totalPages);
+    saveCatalogueState();
   }
 
   /**
-   * Applique les filtres de recherche (Localisation, Alternance, Prix)
+   * Applique les filtres de recherche (Ville, Mention, Formation précédente)
+   * @param {number} [page=1] - Page à afficher (appelé comme écouteur d'événement, l'argument est un Event : page 1)
    */
-  function applyFilters() {
+  function applyFilters(page) {
+    var targetPage = typeof page === 'number' ? page : 1;
     const { storage } = window.MAINAPP;
-    const allFormations = storage.get('formations', false) || [];
 
-    const locInput = document.getElementById('filter-location');
-    const altSelect = document.getElementById('filter-alternance');
-    const prixSelect = document.getElementById('filter-prix');
+    const valeurs = getFilterValues();
+    const villeQuery = normaliserTexte(valeurs.ville);
 
-    const locQuery = locInput ? locInput.value.trim().toLowerCase() : '';
-    const altQuery = altSelect ? altSelect.value.toLowerCase() : '';
-    const prixQuery = prixSelect ? prixSelect.value.toLowerCase() : '';
+    // Ne pas afficher toutes les cartes si aucun filtre n'est actif et que "Afficher tous les masters" n'a pas été cliqué
+    if (!hasActiveFilter(valeurs) && !hasClickedShowAll) {
+      renderInitialPrompt(false);
+      return;
+    }
+
+    if (!isFormationsLoaded) {
+      renderInitialPrompt(true);
+      return;
+    }
+
+    // Une carte par formation : on filtre les formations regroupées (parcours fusionnés)
+    const allFormations = storage.get('formationsGroupees', false) || [];
 
     const filtered = allFormations.filter(function (f) {
-      // Filtre texte Localisation (cherche dans ville, académie, région, mention, établissement)
-      if (locQuery) {
-        const text = (f.ville + ' ' + f.acad + ' ' + f.region + ' ' + f.mention + ' ' + f.secteurDisciplinaire + ' ' + f.eta_nom).toLowerCase();
-        if (!text.includes(locQuery)) return false;
+      // Filtre Ville (texte libre, sans tenir compte des accents ni des majuscules)
+      if (villeQuery && !normaliserTexte(f.ville).includes(villeQuery)) return false;
+
+      // Filtre Mention (valeur exacte)
+      if (valeurs.mention && f.mention !== valeurs.mention) return false;
+
+      // Filtre Formation précédente : au moins un parcours du master a fait une proposition d'admission
+      // à des candidats venant de cette formation
+      if (valeurs.formationPrecedente) {
+        const correspond = filieresAdmisesByIfc && f.ifcs.some(function (ifc) {
+          const filieres = filieresAdmisesByIfc[ifc];
+          return filieres && filieres.includes(valeurs.formationPrecedente);
+        });
+        if (!correspond) return false;
       }
-
-      // Filtre Alternance
-      if (altQuery === 'avec' && !f.alternance) return false;
-      if (altQuery === 'sans' && f.alternance) return false;
-
-      // Filtre Prix (heuristique basée sur le prix)
-      if (prixQuery === 'public' && f.prix_annee && f.prix_annee.toLowerCase().includes('privé')) return false;
-      if (prixQuery === 'prive' && f.prix_annee && !f.prix_annee.toLowerCase().includes('privé')) return false;
 
       return true;
     });
 
-    renderCatalogue(filtered);
+    renderCatalogue(filtered, targetPage);
   }
 
   /* ==========================================================================
-     Section 3 : Modal "En savoir plus" - Détails d'une formation
+     Section 3 : Modals
      ========================================================================== */
-
-  /**
-   * Ouvre la modal de détails d'un Master, charge les infos et stats depuis l'API
-   * @param {string} ifc - Identifiant IFC de la formation
-   */
-  function openMasterDetailsModal(ifc) {
-    const { network, vizDataPreprocessor } = window.MAINAPP;
-    const modalEl = document.getElementById('master-modal');
-    const modalBody = document.getElementById('modal-body');
-    const modalTitle = document.getElementById('modal-title');
-
-    if (!modalEl || !modalBody) return;
-
-    // Afficher la modal avec un indicateur de chargement
-    modalEl.classList.add('active');
-    modalBody.innerHTML = '<p style="text-align:center; padding:30px;">Chargement des détails...</p>';
-
-    // Charger les détails de la formation
-    network.loadFormationByIfc(ifc)
-      .then(function (rawFormation) {
-        var formation = vizDataPreprocessor.formatFormationItem(rawFormation);
-        if (!formation) {
-          modalBody.innerHTML = '<p>Impossible de charger les détails de cette formation.</p>';
-          return;
-        }
-
-        if (modalTitle) {
-          modalTitle.textContent = formation.mention;
-        }
-
-        // Construire le contenu HTML de la modal
-        var detailsHtml = '<div class="modal-details">';
-        detailsHtml += '<div class="detail-section">';
-        detailsHtml += '<h4>Informations générales</h4>';
-        detailsHtml += '<p><strong>Mention :</strong> ' + formation.mention + '</p>';
-        if (formation.parcours) {
-          detailsHtml += '<p><strong>Parcours :</strong> ' + formation.parcours + '</p>';
-        }
-        detailsHtml += '<p><strong>Secteur disciplinaire :</strong> ' + formation.secteurDisciplinaire + '</p>';
-        detailsHtml += '<p><strong>Discipline :</strong> ' + formation.discipline + '</p>';
-        detailsHtml += '<p><strong>Alternance :</strong> ' + formation.alternanceLabel + '</p>';
-        detailsHtml += '</div>';
-
-        detailsHtml += '<div class="detail-section">';
-        detailsHtml += '<h4>Localisation</h4>';
-        detailsHtml += '<p><strong>Établissement :</strong> ' + formation.eta_nom + '</p>';
-        detailsHtml += '<p><strong>Ville :</strong> ' + formation.ville + '</p>';
-        detailsHtml += '<p><strong>Académie :</strong> ' + formation.acad + '</p>';
-        detailsHtml += '<p><strong>Région :</strong> ' + formation.region + '</p>';
-        if (formation.code_postal) {
-          detailsHtml += '<p><strong>Code postal :</strong> ' + formation.code_postal + '</p>';
-        }
-        detailsHtml += '</div>';
-
-        detailsHtml += '<div class="detail-section">';
-        detailsHtml += '<h4>Coût et modalités</h4>';
-        detailsHtml += '<p><strong>Prix indicatif :</strong> ' + formation.prix_annee + '</p>';
-        detailsHtml += '</div>';
-
-        // Zone pour le graphique de statistiques de candidatures
-        detailsHtml += '<div class="detail-section" id="modal-stats-section">';
-        detailsHtml += '<h4>Statistiques de candidatures</h4>';
-        detailsHtml += '<div id="modal-stats-chart" style="width:100%; height:300px;">';
-        detailsHtml += '<p style="text-align:center; color:#695a50;">Chargement des statistiques...</p>';
-        detailsHtml += '</div>';
-        detailsHtml += '</div>';
-
-        detailsHtml += '</div>';
-
-        modalBody.innerHTML = detailsHtml;
-
-        // Charger les statistiques de candidatures en arrière-plan
-        return network.requestStats(
-          { ifcs: [ifc] },
-          { candidatures: true }
-        ).then(function (statsData) {
-          var statsFormatted = vizDataPreprocessor.formatCandidaturesStats(statsData);
-          var chartContainer = document.getElementById('modal-stats-chart');
-          if (!chartContainer) return;
-
-          if (statsFormatted.length === 0) {
-            chartContainer.innerHTML = '<p style="text-align:center; color:#695a50;">Aucune statistique disponible pour cette formation.</p>';
-            return;
-          }
-
-          // Vérifier la disponibilité d'ECharts pour afficher un graphique
-          if (typeof echarts !== 'undefined') {
-            var chart = echarts.init(chartContainer);
-            var latestStats = statsFormatted[statsFormatted.length - 1];
-
-            var categories = [];
-            var values = [];
-            var filieresLibelles = latestStats.filieresLibelles;
-            var taux = latestStats.taux_admission_formation_precedente;
-
-            Object.keys(taux).forEach(function (key) {
-              categories.push(filieresLibelles[key] || key);
-              values.push(taux[key]);
-            });
-
-            chart.setOption({
-              title: {
-                text: 'Taux admission par formation (' + latestStats.annee + ')',
-                left: 'center',
-                textStyle: { fontSize: 13, color: '#38201a' }
-              },
-              tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-              grid: { left: '3%', right: '4%', bottom: '15%', containLabel: true },
-              xAxis: {
-                type: 'category',
-                data: categories,
-                axisLabel: { rotate: 25, fontSize: 10 }
-              },
-              yAxis: {
-                type: 'value',
-                axisLabel: { formatter: '{value} %' }
-              },
-              series: [{
-                type: 'bar',
-                data: values,
-                itemStyle: { color: '#790101' },
-                label: { show: true, position: 'top', formatter: '{c} %' }
-              }]
-            });
-          } else {
-            // Fallback texte si ECharts n'est pas chargé
-            var textHtml = '<ul>';
-            var latestStats2 = statsFormatted[statsFormatted.length - 1];
-            textHtml += '<li><strong>Places :</strong> ' + latestStats2.n_places + '</li>';
-            textHtml += '<li><strong>Candidats :</strong> ' + latestStats2.n_candidats + '</li>';
-            textHtml += '<li><strong>Propositions :</strong> ' + latestStats2.n_proposition_admission + '</li>';
-            textHtml += '</ul>';
-            chartContainer.innerHTML = textHtml;
-          }
-        }).catch(function () {
-          var chartContainer = document.getElementById('modal-stats-chart');
-          if (chartContainer) {
-            chartContainer.innerHTML = '<p style="text-align:center; color:#695a50;">Statistiques indisponibles.</p>';
-          }
-        });
-      })
-      .catch(function (err) {
-        console.error('Erreur chargement détails formation :', err);
-        modalBody.innerHTML = '<p>Erreur lors du chargement des détails. Veuillez réessayer.</p>';
-      });
-  }
 
   /**
    * Ferme une modal en retirant la classe active
@@ -408,6 +564,99 @@
      ========================================================================== */
 
   /**
+   * Retour depuis la page détail : replacer l'utilisateur sur les résultats
+   * @param {number|null} restoredPage - page restaurée (null si rien à restaurer)
+   */
+  function scrollVersResultatsRestaures(restoredPage) {
+    if (restoredPage && window.location.hash === '#catalogue') {
+      var catalogueEl = document.getElementById('catalogue');
+      if (catalogueEl) catalogueEl.scrollIntoView();
+    }
+  }
+
+  /**
+   * Affiche le diagramme en anneau "Typologie des masters par taille de promo"
+   * @param {Object} reponse - réponse de network.loadCandidaturesExperience() (bloc "general" : nombre de places)
+   */
+  function afficherTypologiePromos(reponse) {
+    var { vizDataPreprocessor, viz } = window.MAINAPP;
+    var chartEl = document.getElementById('promos-chart');
+    if (!chartEl) return;
+    var data = vizDataPreprocessor.prepareDataForTypologiePromos(reponse);
+    if (data.total === 0 || typeof echarts === 'undefined') {
+      chartEl.innerHTML = '<p class="promos-message">Statistiques indisponibles pour le moment.</p>';
+      return;
+    }
+    chartEl.innerHTML = '';
+    viz.createTypologiePromos(chartEl, data);
+  }
+
+  /**
+   * Affiche le top 10 des parcours de sciences politiques ayant reçu le plus de candidatures
+   * @param {Object} reponse - réponse de network.loadCandidaturesExperience() (bloc "general" : nombre de candidats)
+   */
+  function afficherTopSciencesPolitiques(reponse) {
+    var { vizDataPreprocessor, viz, storage } = window.MAINAPP;
+    var chartEl = document.getElementById('top-scpo-chart');
+    if (!chartEl) return;
+    var formations = storage.get('formations', false) || [];
+    var top = vizDataPreprocessor.prepareDataForTopParcours(formations, reponse, 'Sciences politiques', 10);
+    if (top.length === 0 || typeof echarts === 'undefined') {
+      chartEl.innerHTML = '<p class="promos-message">Statistiques indisponibles pour le moment.</p>';
+      return;
+    }
+    chartEl.innerHTML = '';
+    viz.createTopParcours(chartEl, top);
+  }
+
+  /**
+   * Charge le détail des candidatures par formation précédente pour toutes les formations,
+   * puis remplit et active le filtre "Formation précédente"
+   * @param {Array<Object>} formations - formations normalisées
+   * @param {number|null} restoredPage - page restaurée, pour réafficher les résultats si ce filtre était actif
+   */
+  function chargerFormationsPrecedentes(formations, restoredPage) {
+    var { network, vizDataPreprocessor } = window.MAINAPP;
+    var select = document.getElementById(FILTER_IDS.formationPrecedente);
+
+    network.loadCandidaturesExperience(formations.map(function (f) { return f.ifc; }))
+      .then(function (reponse) {
+        filieresAdmisesByIfc = vizDataPreprocessor.buildFilieresAdmisesByIfc(reponse);
+        afficherTypologiePromos(reponse);
+        afficherTopSciencesPolitiques(reponse);
+        remplirSelect(FILTER_IDS.formationPrecedente, vizDataPreprocessor.FILIERES_PRECEDENTES.map(function (f) {
+          return { value: f.cle, label: f.libelle };
+        }));
+        console.log('[M2Droit] Formations précédentes chargées pour ' + Object.keys(filieresAdmisesByIfc).length + ' formations.');
+
+        // Valeurs restaurées en attente de ce filtre : les appliquer maintenant
+        if (pendingFilterValues) {
+          setFilterValues(pendingFilterValues);
+          pendingFilterValues = null;
+          applyFilters(restoredPage || 1);
+          scrollVersResultatsRestaures(restoredPage);
+        }
+      })
+      .catch(function (err) {
+        console.error('[M2Droit] Erreur chargement formations précédentes :', err);
+        ['promos-chart', 'top-scpo-chart'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.innerHTML = '<p class="promos-message">Statistiques indisponibles pour le moment.</p>';
+        });
+        if (select) {
+          select.options[0].textContent = 'Indisponible';
+        }
+        // Afficher quand même les résultats restaurés, sans ce filtre
+        if (pendingFilterValues) {
+          pendingFilterValues.formationPrecedente = '';
+          setFilterValues(pendingFilterValues);
+          pendingFilterValues = null;
+          applyFilters(restoredPage || 1);
+        }
+      });
+  }
+
+  /**
    * Fonction main() : point d'entrée de l'application
    * Charge les données de référence, puis les formations depuis l'API,
    * les normalise et les affiche dans le catalogue.
@@ -415,9 +664,10 @@
   function main() {
     var { network, storage, vizDataPreprocessor } = window.MAINAPP;
 
-    var loadingEl = document.getElementById('loading-indicator');
-
     console.log('[M2Droit] Démarrage de l\'application...');
+
+    // 0. Restaurer les filtres / la page si l'utilisateur revient de la page détail d'un master
+    var restoredPage = restoreCatalogueState();
 
     // 1. Charger les entités de référence (académies, régions, disciplines, etc.)
     network.loadEntities()
@@ -443,19 +693,54 @@
           .map(function (item) { return vizDataPreprocessor.formatFormationItem(item); })
           .filter(function (f) { return f !== null; });
 
-        // 4. Stocker les formations normalisées
+        // 4. Stocker les formations normalisées (un élément par parcours), puis regroupées par formation
+        // (mention + établissement + ville) pour afficher une seule carte par formation
         storage.set('formations', formations);
+        var formationsGroupees = vizDataPreprocessor.grouperParcoursParFormation(formations);
+        storage.set('formationsGroupees', formationsGroupees);
+        isFormationsLoaded = true;
 
-        // 5. Masquer le chargement et afficher les cartes
-        if (loadingEl) loadingEl.style.display = 'none';
-        renderCatalogue(formations);
+        console.log('[M2Droit] ' + formations.length + ' parcours regroupés en ' + formationsGroupees.length + ' formations.');
 
-        console.log('[M2Droit] ' + formations.length + ' cartes de Masters affichées.');
+        // 5. Remplir la liste des mentions à partir des formations chargées
+        var mentions = Array.from(new Set(formations.map(function (f) { return f.mention; })))
+          .sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+        remplirSelect(FILTER_IDS.mention, mentions.map(function (m) { return { value: m, label: m }; }));
+
+        // Suggestions du champ Ville
+        var datalist = document.getElementById('villes-list');
+        if (datalist) {
+          Array.from(new Set(formations.map(function (f) { return f.ville; })))
+            .filter(function (v) { return v && v !== 'Ville non renseignée'; })
+            .sort(function (a, b) { return a.localeCompare(b, 'fr'); })
+            .forEach(function (v) {
+              var option = document.createElement('option');
+              option.value = v;
+              datalist.appendChild(option);
+            });
+        }
+
+        // 6. Charger en arrière-plan les formations précédentes des admis (filtre "Formation précédente")
+        chargerFormationsPrecedentes(formations, restoredPage);
+
+        // 7. Ne pas afficher toutes les cartes directement :
+        // afficher uniquement si l'utilisateur a cliqué sur "Afficher tous les masters", saisi un filtre
+        // (y compris pendant le chargement) ou revient de la page détail avec des résultats affichés.
+        // Une formation précédente restaurée attend son chargement (voir chargerFormationsPrecedentes).
+        if (pendingFilterValues && !pendingFilterValues.formationPrecedente) {
+          setFilterValues(pendingFilterValues);
+          pendingFilterValues = null;
+        }
+        if (!pendingFilterValues && (hasClickedShowAll || hasActiveFilter(getFilterValues()))) {
+          applyFilters(restoredPage || 1);
+          scrollVersResultatsRestaures(restoredPage);
+        }
       })
       .catch(function (err) {
         console.error('[M2Droit] Erreur lors du chargement :', err);
-        if (loadingEl) {
-          loadingEl.innerHTML = '<p style="color:#790101;">Erreur de chargement des données. Vérifiez votre connexion et rechargez la page.</p>';
+        var currentLoadingEl = document.getElementById('loading-indicator');
+        if (currentLoadingEl) {
+          currentLoadingEl.innerHTML = '<p style="color:#790101;">Erreur de chargement des données. Vérifiez votre connexion et rechargez la page.</p>';
         }
       });
 
@@ -467,51 +752,35 @@
       searchForm.addEventListener('submit', function (e) {
         e.preventDefault();
         applyFilters();
+        // Seul le bouton « Rechercher » masque les graphiques (si des résultats sont affichés)
+        var catalogue = document.getElementById('catalogue');
+        if (catalogue && !catalogue.hidden) afficherGraphiques(false);
       });
     }
 
-    // Bouton "Afficher tous les masters" : réinitialiser les filtres
+    // Bouton "Afficher tous les masters" : réinitialiser les filtres et afficher toutes les cartes
     var btnAllMasters = document.getElementById('btn-all-masters');
     if (btnAllMasters) {
       btnAllMasters.addEventListener('click', function () {
+        hasClickedShowAll = true;
+
         // Réinitialiser les champs
-        var locInput = document.getElementById('filter-location');
-        var altSelect = document.getElementById('filter-alternance');
-        var prixSelect = document.getElementById('filter-prix');
-        if (locInput) locInput.value = '';
-        if (altSelect) altSelect.value = '';
-        if (prixSelect) prixSelect.value = '';
+        pendingFilterValues = null;
+        setFilterValues({});
 
-        // Réafficher toutes les formations
-        var formations = storage.get('formations', false) || [];
-        renderCatalogue(formations);
-      });
-    }
-
-    // Changement de valeur des filtres -> recherche en temps réel
-    ['filter-location', 'filter-alternance', 'filter-prix'].forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el) {
-        el.addEventListener('input', applyFilters);
-        el.addEventListener('change', applyFilters);
-      }
-    });
-
-    // Modal "En savoir plus" : fermeture
-    var masterModal = document.getElementById('master-modal');
-    var masterModalCloseBtn = document.getElementById('modal-close-btn');
-    if (masterModalCloseBtn) {
-      masterModalCloseBtn.addEventListener('click', function () {
-        closeModal(masterModal);
-      });
-    }
-    if (masterModal) {
-      masterModal.addEventListener('click', function (e) {
-        if (e.target === masterModal) {
-          closeModal(masterModal);
+        // Si le chargement API est encore en cours, afficher l'indicateur de chargement
+        if (!isFormationsLoaded) {
+          renderInitialPrompt(true);
+          return;
         }
+
+        // Afficher la première page des formations (regroupées)
+        var formations = storage.get('formationsGroupees', false) || [];
+        renderCatalogue(formations, 1);
       });
     }
+
+    // Les filtres ne lancent pas de recherche en temps réel : les résultats s'affichent au clic sur « Rechercher » (submit)
 
     // Modal RGPD : ouverture / fermeture
     var rgpdLink = document.getElementById('rgpd-link');
@@ -539,7 +808,6 @@
     // Fermeture des modals avec la touche Escape
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
-        if (masterModal) closeModal(masterModal);
         if (rgpdModal) closeModal(rgpdModal);
       }
     });

@@ -98,4 +98,44 @@
   window.MAINAPP.storage.getAll = function () {
     return { ...MEMORY_STORAGE };
   };
+
+  /*
+  Stockage de session (sessionStorage du navigateur) : contrairement au stockage mémoire, il survit au changement de page
+  (ex. : aller sur master.html puis revenir au catalogue) et disparaît à la fermeture de l'onglet.
+  Les valeurs sont sérialisées en JSON. Les erreurs (navigation privée, quota...) sont ignorées sans bloquer l'application.
+  */
+
+  /**
+   * Enregistre une valeur dans le stockage de session
+   * @param {string} key clé
+   * @param {*} value valeur sérialisable en JSON
+   */
+  window.MAINAPP.storage.setSession = function (key, value) {
+    if (!key) {
+      throw new Error('Clé manquante.');
+    }
+    try {
+      window.sessionStorage.setItem(key, JSON.stringify(value));
+    } catch (e) {
+      // Stockage de session indisponible : on continue sans
+    }
+  };
+
+  /**
+   * Récupère une valeur du stockage de session
+   * @param {string} key clé
+   * @param {*} defaultValue valeur retournée si la clé est absente ou illisible (défaut : null)
+   * @returns {*} la valeur désérialisée, ou defaultValue
+   */
+  window.MAINAPP.storage.getSession = function (key, defaultValue = null) {
+    if (!key) {
+      throw new Error('Clé manquante.');
+    }
+    try {
+      const brut = window.sessionStorage.getItem(key);
+      return brut === null ? defaultValue : JSON.parse(brut);
+    } catch (e) {
+      return defaultValue;
+    }
+  };
 }());

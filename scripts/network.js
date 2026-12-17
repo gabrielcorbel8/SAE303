@@ -169,13 +169,17 @@
   function loadFormationByIfc(ifc) {
     return fetch(`${BASE_API_URL}/formations/${encodeURIComponent(ifc)}?full-details=1`)
       .then((reponse) => {
+        // IFC inconnu de l'API : formation introuvable
+        if (reponse.status === 404) {
+          return null;
+        }
         if (!reponse.ok) {
           throw new Error(`Erreur serveur lors du chargement de la formation ${ifc} (code ${reponse.status}).`);
         }
         return reponse.json();
       })
       .then((data) => {
-        // L'API retourne parfois un objet, parfois un tableau avec un seul élément
+        // L'API retourne parfois un objet, parfois un tableau avec un seul élément (null si introuvable)
         return Array.isArray(data) ? data[0] : data;
       });
   }
@@ -213,6 +217,76 @@
   window.MAINAPP.network.loadFormations = loadFormations;
   window.MAINAPP.network.loadFormationByIfc = loadFormationByIfc;
   window.MAINAPP.network.requestStats = requestStats;
+
+  /**
+   * Récupère uniquement les statistiques de candidatures d'une formation.
+   * Le filtre attendu par l'API est "formationIfcs" (un filtre "ifcs" est ignoré et renvoie toutes les formations),
+   * et typeStats: 'candidatures' évite de recevoir les milliers d'entrées d'insertion professionnelle.
+   * @param {string} ifc - Identifiant IFC de la formation
+   * @returns {Promise<Object>} Réponse de l'API ({ candidatures: [...] })
+   */
+  window.MAINAPP.network.loadCandidaturesByIfc = function (ifc) {
+    return requestStats({ formationIfcs: [ifc] }, { typeStats: 'candidatures' });
+  };
+
+  /**
+   * Récupère les statistiques de candidatures de plusieurs formations (ex. tous les parcours d'une formation) en une requête.
+   * @param {Array<string>} ifcs - Identifiants IFC des formations
+   * @returns {Promise<Object>} Réponse de l'API ({ candidatures: [...] })
+   */
+  window.MAINAPP.network.loadCandidaturesByIfcs = function (ifcs) {
+    return requestStats({ formationIfcs: ifcs }, { typeStats: 'candidatures' });
+  };
+
+  /**
+   * Récupère les candidatures de plusieurs formations avec les chiffres globaux ("general")
+   * et le détail par formation précédente des candidats ("experience"), en une requête.
+   * @param {Array<string>} ifcs - Identifiants IFC des formations
+   * @returns {Promise<Object>} Réponse de l'API ({ candidatures: [{ identifiants, general, experience }] })
+   */
+  window.MAINAPP.network.loadCandidaturesDetailleesByIfcs = function (ifcs) {
+    return requestStats(
+      { formationIfcs: ifcs },
+      { typeStats: 'candidatures', candidatureDetails: ['general', 'experience'] }
+    );
+  };
+
+  /**
+   * Récupère, pour une liste de formations, le détail des candidatures par formation précédente des candidats
+   * (licence générale, licence pro, master, autre, non inscrit), ainsi que les chiffres globaux ("general" : places, candidats...).
+   * Une seule requête pour toutes les formations (~1,4 Mo), utilisée par le filtre "Formation précédente" et le diagramme des promos.
+   * @param {Array<string>} ifcs - Identifiants IFC des formations
+   * @returns {Promise<Object>} Réponse de l'API ({ candidatures: [{ identifiants, experience: { lg3, lp3, master, autre, noninscrit } }] })
+   */
+  window.MAINAPP.network.loadCandidaturesExperience = function (ifcs) {
+    return requestStats(
+      { formationIfcs: ifcs },
+      { typeStats: 'candidatures', candidatureDetails: ['general', 'experience'] }
+    );
+  };
+
+  /**
+   * Charge le fond de carte des régions françaises (GeoJSON local, propriété "nom" pour le nom de chaque région).
+   * @returns {Promise<Object>} FeatureCollection GeoJSON
+   */
+  window.MAINAPP.network.loadCarteFrance = function () {
+    return fetch('assets/data/franceRegions.json')
+      .then((reponse) => {
+        if (!reponse.ok) {
+          throw new Error(`Erreur de récupération de la carte (code ${reponse.status}).`);
+        }
+        return reponse.json();
+      });
+  };
+
+  /**
+   * Construit l'URL du logo d'un établissement sur Mon Master (image PNG, utilisable directement dans un <img>).
+   * @param {string} uai - Code UAI de l'établissement
+   * @returns {string|null} URL du logo, ou null si l'UAI est absent
+   */
+  window.MAINAPP.network.getLogoUrl = function (uai) {
+    return uai ? `https://monmaster.gouv.fr/api/logo/${encodeURIComponent(uai)}` : null;
+  };
 
   /**
    * Charge l'ensemble des référentiels contextuels :

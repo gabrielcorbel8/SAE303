@@ -1,3 +1,20 @@
+/* --- Polices du projet (assets/fonts) --- */
+@font-face {
+  font-family: 'Stretch Pro';
+  src: url('../assets/fonts/StretchPro.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Utendo';
+  src: url('../assets/fonts/Utendo-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* Couleurs */
   --color-primary-dark: #38201a;
@@ -16,13 +33,31 @@
   --shadow-card: 0px 2px 8px 0px rgba(56, 32, 26, 0.06);
 
   /* Typographie */
-  --font-serif: 'DM Serif Display', Georgia, serif;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Stretch Pro : titres et éléments importants ; Utendo : corps de texte */
+  --font-title: 'Stretch Pro', 'Arial Black', sans-serif;
+  --font-body: 'Utendo', -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /* Largeurs et conteneurs */
   --container-max-width: 1512px;
   --content-max-width: 1241px;
   --grid-max-width: 1216px;
+}
+
+/* Stretch Pro fusionne certaines lettres doubles (EE, LL, mm) : ligatures désactivées pour la lisibilité */
+.brand-title,
+.section-title,
+.catalogue-title,
+.btn-search-text,
+.no-results h3,
+.footer-brand,
+.modal-title,
+.master-title,
+.master-subtitle,
+.master-section-title,
+.master-logo-fallback,
+.master-info {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "dlig" 0, "clig" 0;
 }
 
 /* --- Reset et Base --- */
@@ -42,7 +77,7 @@ html {
 }
 
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   background-color: var(--color-bg-page);
   color: var(--color-text-dark);
   line-height: 1.5;
@@ -97,7 +132,7 @@ body {
 }
 
 .brand-title {
-  font-family: var(--font-serif);
+  font-family: var(--font-title);
   font-size: 36px;
   line-height: 43px;
   color: var(--color-white);
@@ -117,7 +152,7 @@ body {
 }
 
 .nav-link {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-weight: 500;
   font-size: 16px;
   line-height: 19px;
@@ -148,22 +183,6 @@ body {
   display: block;
 }
 
-/* --- 2. Bannière Image / Hero Placeholder --- */
-.hero-section {
-  width: 100%;
-  height: 288px;
-  overflow: hidden;
-  position: relative;
-  background-color: var(--color-white);
-}
-
-.hero-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
 /* --- 3. Section Recherche --- */
 .search-section {
   background-color: var(--color-bg-page);
@@ -179,8 +198,23 @@ body {
   gap: 66px;
 }
 
+/* Titre de la recherche et mascotte à sa droite */
+.search-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+}
+
+.search-mascotte {
+  flex: 0 0 auto;
+  width: auto;
+  height: 220px;
+  display: block;
+}
+
 .section-title {
-  font-family: var(--font-serif);
+  font-family: var(--font-title);
   font-size: 56px;
   line-height: 67px;
   font-weight: 400;
@@ -216,7 +250,7 @@ body {
 }
 
 .filter-label {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-weight: 500;
   font-size: 16px;
   line-height: 24px;
@@ -241,7 +275,7 @@ body {
   border: none;
   background: transparent;
   padding: 0 18px;
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-weight: 400;
   font-size: 16px;
   line-height: 24px;
@@ -261,7 +295,7 @@ body {
   border: none;
   background: transparent;
   padding: 0 45px 0 18px;
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-weight: 400;
   font-size: 16px;
   line-height: 24px;
@@ -271,6 +305,12 @@ body {
   -webkit-appearance: none;
   -moz-appearance: none;
   cursor: pointer;
+}
+
+/* Liste en attente du chargement de ses options */
+.filter-select:disabled {
+  cursor: progress;
+  opacity: 0.6;
 }
 
 .filter-select.has-value {
@@ -301,7 +341,7 @@ body {
   background-color: var(--color-burgundy);
   border: 1px solid var(--color-burgundy);
   color: var(--color-white);
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-weight: 500;
   font-size: 16px;
   line-height: 24px;
@@ -328,7 +368,8 @@ body {
   background-color: var(--color-white);
   border: none;
   box-shadow: var(--shadow-search-btn);
-  width: 159px;
+  min-width: 159px;
+  width: auto;
   height: 56px;
   display: flex;
   align-items: center;
@@ -350,7 +391,7 @@ body {
 }
 
 .btn-search-text {
-  font-family: var(--font-serif);
+  font-family: var(--font-title);
   font-size: 20px;
   line-height: 24px;
   color: var(--color-primary-dark);
@@ -360,6 +401,75 @@ body {
   width: 22px;
   height: 22px;
   display: block;
+}
+
+/* --- Typologie des masters par taille de promo --- */
+.promos-section {
+  background-color: var(--color-bg-page);
+  padding: 52px 112px 0 112px;
+  width: 100%;
+}
+
+.promos-container {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+}
+
+.promos-container .catalogue-title {
+  margin-bottom: 12px;
+}
+
+.promos-intro {
+  font-size: 18px;
+  color: var(--color-text-muted);
+  margin-bottom: 32px;
+}
+
+.promos-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+}
+
+.promos-card {
+  background-color: var(--color-white);
+  padding: 24px;
+  min-width: 0;
+}
+
+.promos-caption {
+  margin-top: 16px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.promos-card-title {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.3;
+  color: var(--color-primary-dark);
+  margin-bottom: 8px;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "dlig" 0, "clig" 0;
+}
+
+.promos-card-intro {
+  font-size: 14px;
+  color: var(--color-text-muted);
+  margin-bottom: 16px;
+}
+
+.promos-chart {
+  width: 100%;
+  height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.promos-message {
+  color: var(--color-text-muted);
 }
 
 /* --- 4. Section Catalogue / Tous les masters --- */
@@ -376,13 +486,27 @@ body {
   flex-direction: column;
 }
 
+/* Titre du catalogue et nombre de masters affichés */
+.catalogue-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 24px;
+  margin-bottom: 52px;
+}
+
 .catalogue-title {
-  font-family: var(--font-serif);
+  font-family: var(--font-title);
   font-size: 56px;
   line-height: 67px;
   font-weight: 400;
   color: var(--color-primary-dark);
-  margin-bottom: 52px;
+}
+
+.catalogue-count {
+  font-family: var(--font-body);
+  font-size: 20px;
+  color: var(--color-text-muted);
 }
 
 /* Grille des cartes */
@@ -396,6 +520,7 @@ body {
 
 /* Carte individuelle Master */
 .master-card {
+  position: relative; /* support du lien étendu (.btn-more::after) */
   width: 384px;
   height: 360px;
   background-color: var(--color-white);
@@ -421,11 +546,31 @@ body {
   margin: 0 auto;
 }
 
+/* Pastille "N parcours" sur le logo d'une carte */
+.card-parcours-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background-color: var(--color-burgundy);
+  color: var(--color-white);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1;
+  padding: 6px 10px;
+}
+
 .card-logo-img {
   width: 100%;
   height: 100%;
   display: block;
   object-fit: cover;
+}
+
+/* Logo réel de l'établissement : affiché en entier sur fond blanc */
+.card-logo-img.card-logo-etab {
+  object-fit: contain;
+  background-color: var(--color-white);
+  padding: 12px;
 }
 
 /* Bloc Mention & Secteur */
@@ -443,7 +588,7 @@ body {
 }
 
 .field-label {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-weight: 500;
   font-size: 9px;
   line-height: 12px;
@@ -453,7 +598,7 @@ body {
 }
 
 .field-value {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-weight: 400;
   font-size: 12px;
   line-height: 17px;
@@ -491,7 +636,7 @@ body {
   justify-content: center;
   text-decoration: none;
   border: none;
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-weight: 500;
   font-size: 13px;
   line-height: 18px;
@@ -499,8 +644,22 @@ body {
   transition: background-color 0.2s ease, opacity 0.2s ease;
 }
 
-.btn-more:hover {
+.btn-more:hover,
+.master-card:hover .btn-more {
   background-color: #630101;
+}
+
+/* Lien étendu : le lien « En savoir plus » couvre toute la carte, qui devient cliquable partout */
+.btn-more::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.master-card:has(.btn-more:focus-visible) {
+  outline: 2px solid var(--color-burgundy);
+  outline-offset: 2px;
 }
 
 /* État aucun résultat */
@@ -514,7 +673,7 @@ body {
 }
 
 .no-results h3 {
-  font-family: var(--font-serif);
+  font-family: var(--font-title);
   font-size: 28px;
   color: var(--color-primary-dark);
   margin-bottom: 12px;
@@ -524,6 +683,71 @@ body {
   color: var(--color-text-muted);
   font-size: 16px;
   margin-bottom: 24px;
+}
+
+/* Pagination */
+.pagination-container {
+  margin-top: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pagination-btn {
+  min-width: 42px;
+  height: 42px;
+  padding: 0 14px;
+  background-color: var(--color-white);
+  border: 1px solid var(--color-taupe);
+  color: var(--color-primary-dark);
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.pagination-btn:hover:not(:disabled):not(.active) {
+  background-color: var(--color-taupe-light);
+  border-color: var(--color-primary-dark);
+}
+
+.pagination-btn.active {
+  background-color: var(--color-burgundy);
+  border-color: var(--color-burgundy);
+  color: var(--color-white);
+  font-weight: 600;
+}
+
+.pagination-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pagination-ellipsis {
+  padding: 0 6px;
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: 14px;
+  user-select: none;
+}
+
+.pagination-info {
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--color-text-muted);
 }
 
 /* --- 5. Pied de page (Footer) --- */
@@ -546,7 +770,7 @@ body {
 }
 
 .footer-brand {
-  font-family: var(--font-serif);
+  font-family: var(--font-title);
   font-size: 26px;
   line-height: 31px;
   color: var(--color-white);
@@ -555,7 +779,7 @@ body {
 }
 
 .footer-link {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-weight: 500;
   font-size: 14px;
   line-height: 17px;
@@ -625,7 +849,7 @@ body {
 }
 
 .modal-title {
-  font-family: var(--font-serif);
+  font-family: var(--font-title);
   font-size: 32px;
   line-height: 38px;
   color: var(--color-primary-dark);
@@ -633,7 +857,7 @@ body {
 }
 
 .modal-body {
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   color: var(--color-text-dark);
   font-size: 15px;
   line-height: 1.6;
@@ -661,8 +885,509 @@ body {
   font-size: 15px;
 }
 
-/* --- 7. Responsive & Adaptabilité --- */
+/* --- 7. Page détail d'un master (master.html) --- */
+[hidden] {
+  display: none !important;
+}
+
+.master-page {
+  width: 100%;
+  padding: 32px 112px 100px 112px;
+}
+
+.master-page > * {
+  max-width: var(--content-max-width);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.master-back {
+  margin-bottom: 40px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--color-primary-dark);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.back-link:hover {
+  color: var(--color-burgundy);
+}
+
+.master-status {
+  text-align: center;
+  padding: 80px 20px;
+  background: var(--color-white);
+  border: 1px dashed var(--color-taupe);
+  color: var(--color-text-muted);
+  font-size: 16px;
+}
+
+.master-status-btn {
+  margin: 24px auto 0;
+  text-decoration: none;
+}
+
+/* En-tête : logo + nom + badges */
+.master-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 48px;
+  padding: 0 0 48px 0;
+  border-bottom: 3px solid var(--color-burgundy);
+}
+
+.master-logo {
+  flex: 0 0 300px;
+  height: 250px;
+  background-color: var(--color-taupe);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.master-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-color: var(--color-white);
+  padding: 24px;
+}
+
+.master-logo-fallback {
+  font-family: var(--font-title);
+  font-size: 48px;
+  color: var(--color-primary-dark);
+}
+
+.master-hero-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.master-title {
+  font-family: var(--font-title);
+  font-size: 56px;
+  line-height: 1.15;
+  font-weight: 400;
+  color: var(--color-primary-dark);
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+
+.master-subtitle {
+  font-family: var(--font-title);
+  font-size: 22px;
+  line-height: 1.4;
+  color: var(--color-primary-dark);
+  margin-bottom: 40px;
+}
+
+.master-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  list-style: none;
+}
+
+.master-badge {
+  background-color: var(--color-white);
+  color: var(--color-burgundy);
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 16px;
+  min-height: 80px;
+  padding: 16px 28px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Choix du parcours */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.master-parcours {
+  margin-top: 80px;
+}
+
+.master-parcours-resume {
+  font-size: 16px;
+  color: var(--color-text-muted);
+  margin: -24px 0 16px 0;
+}
+
+.master-parcours-select {
+  max-width: 720px;
+  margin: 0 64px;
+  width: auto;
+}
+
+.master-parcours-select .filter-select {
+  color: var(--color-text-dark);
+  text-overflow: ellipsis;
+}
+
+/* Sections : histogramme et informations */
+.master-section {
+  margin-top: 80px;
+}
+
+.master-section-title {
+  font-family: var(--font-title);
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 400;
+  color: var(--color-primary-dark);
+  margin-bottom: 40px;
+}
+
+.master-chart-card {
+  background-color: var(--color-white);
+  margin: 0 64px;
+  padding: 24px;
+}
+
+.master-chart {
+  width: 100%;
+  height: 460px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.master-chart-message {
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+/* Amphithéâtre des taux d'accès */
+.master-chart.amphi-zone {
+  height: auto;
+  min-height: 200px;
+  position: relative;
+}
+
+.amphi-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 2px solid var(--color-taupe);
+}
+
+.amphi-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-bottom: 24px;
+}
+
+.amphi-choix {
+  flex: 1 1 320px;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.amphi-choix .filter-select {
+  color: var(--color-text-dark);
+}
+
+.amphi-stat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-text-dark);
+}
+
+.amphi-pastille {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(56, 32, 26, 0.2);
+}
+
+.amphi-stat-texte {
+  display: flex;
+  flex-direction: column;
+}
+
+.amphi-taux {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 32px;
+  line-height: 1.1;
+  color: var(--color-burgundy);
+  font-variant-ligatures: none;
+}
+
+.amphi-tooltip {
+  position: absolute;
+  pointer-events: none;
+  background-color: var(--color-bg-page);
+  color: var(--color-text-dark);
+  border: 1px solid var(--color-burgundy);
+  border-left: 4px solid var(--color-burgundy);
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: nowrap;
+  z-index: 10;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.amphi-tooltip-admis {
+  color: var(--color-burgundy);
+  font-weight: 600;
+}
+
+.amphi-tooltip-non {
+  color: var(--color-text-muted);
+}
+
+.master-chart-caption {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.master-infos {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px 32px;
+  margin: 0 64px;
+}
+
+.master-info {
+  background-color: var(--color-white);
+  min-height: 80px;
+  padding: 20px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-title);
+  font-size: 20px;
+  color: var(--color-primary-dark);
+}
+
+.master-info dd {
+  font-family: var(--font-body);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+/* --- 9. Page carte des masters (carte.html) --- */
+.carte-page {
+  width: 100%;
+  padding: 52px 112px 40px 112px;
+}
+
+.carte-section {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+}
+
+.carte-title {
+  margin-bottom: 40px;
+}
+
+/* Panneau taupe : carte à gauche, liste des masters à droite */
+.carte-panel {
+  background-color: var(--color-taupe);
+  padding: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 384px;
+  gap: 24px;
+  align-items: stretch;
+}
+
+/* Hauteur du panneau = hauteur de la carte : 6/5 de sa largeur, sans dépasser la hauteur de l'écran
+   (toujours pleine largeur : sur un écran bas, seule la hauteur diminue) */
+.carte-map {
+  background-color: var(--color-taupe-light);
+  width: 100%;
+  aspect-ratio: 6 / 5;
+  max-height: calc(100vh - 120px);
+  min-height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Conteneur de la carte et de ses boutons de zoom (superposés en haut à droite) */
+.carte-map-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.carte-zoom {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 2;
+}
+
+.carte-zoom[hidden] {
+  display: none;
+}
+
+.carte-zoom-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-body);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--color-burgundy);
+  background-color: var(--color-white);
+  border: 1px solid var(--color-taupe);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.carte-zoom-btn:hover {
+  background-color: var(--color-taupe-light);
+}
+
+.carte-zoom-btn:focus-visible {
+  outline: 2px solid var(--color-primary-dark);
+  outline-offset: 2px;
+}
+
+.carte-map-message,
+.carte-liste-message {
+  font-size: 16px;
+  color: var(--color-text-muted);
+  text-align: center;
+  padding: 20px;
+}
+
+.carte-liste-message {
+  background-color: var(--color-white);
+}
+
+/* En-tête de la liste : compteur + bouton « Voir tous les masters » (visible quand une ville est choisie) */
+.carte-liste-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.carte-count {
+  font-size: 16px;
+  color: var(--color-white);
+}
+
+.carte-reset {
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--color-burgundy);
+  background-color: var(--color-white);
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.carte-reset:hover {
+  background-color: var(--color-taupe-light);
+}
+
+.carte-reset:focus-visible {
+  outline: 2px solid var(--color-primary-dark);
+  outline-offset: 2px;
+}
+
+.carte-reset[hidden],
+.carte-aide[hidden] {
+  display: none;
+}
+
+.carte-aide {
+  font-size: 14px;
+  color: var(--color-white);
+  margin-bottom: 12px;
+}
+
+/* Liste défilante, barre de défilement bordeaux comme sur la maquette */
+/* La liste ne compte pas dans la hauteur du panneau (contain: size) : elle prend celle de la carte et défile */
+.carte-liste-wrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  contain: size;
+}
+
+.carte-liste {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  overflow-y: auto;
+  padding: 4px 12px 4px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-burgundy) var(--color-taupe-light);
+}
+
+.carte-liste::-webkit-scrollbar {
+  width: 4px;
+}
+
+.carte-liste::-webkit-scrollbar-track {
+  background: var(--color-taupe-light);
+}
+
+.carte-liste::-webkit-scrollbar-thumb {
+  background: var(--color-burgundy);
+}
+
+.carte-liste .master-card {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 384px;
+}
+
+/* Pas de soulèvement au survol : il serait coupé par le bord de la liste défilante */
+.carte-liste .master-card:hover {
+  transform: none;
+}
+
+/* --- 8. Responsive & Adaptabilité --- */
 @media (max-width: 1280px) {
+  .carte-page {
+    padding: 40px 40px 40px 40px;
+  }
+  .promos-section {
+    padding: 40px 40px 0 40px;
+  }
   .header-container {
     padding: 0 40px 0 24px;
   }
@@ -682,6 +1407,23 @@ body {
 }
 
 @media (max-width: 992px) {
+  .carte-panel {
+    grid-template-columns: 1fr;
+  }
+  .carte-map {
+    aspect-ratio: 4 / 3;
+    min-height: 300px;
+  }
+  .carte-liste-wrap {
+    contain: none;
+  }
+  .carte-liste {
+    max-height: 640px;
+    align-items: center;
+  }
+  .promos-grid {
+    grid-template-columns: 1fr;
+  }
   .section-title,
   .catalogue-title {
     font-size: 42px;
@@ -704,12 +1446,41 @@ body {
   .btn-search {
     width: 100%;
   }
-  .hero-section {
-    height: 200px;
+  .master-hero {
+    flex-direction: column;
+    gap: 32px;
+  }
+  .master-logo {
+    flex-basis: auto;
+    width: 300px;
+    max-width: 100%;
+  }
+  .master-chart-card,
+  .master-infos,
+  .master-parcours-select {
+    margin: 0;
   }
 }
 
 @media (max-width: 768px) {
+  .carte-page {
+    padding: 32px 20px;
+  }
+  .carte-panel {
+    padding: 12px;
+  }
+  .promos-section {
+    padding: 32px 20px 0 20px;
+  }
+  .promos-chart {
+    height: 380px;
+  }
+  .search-header {
+    gap: 16px;
+  }
+  .search-mascotte {
+    height: 110px;
+  }
   .header-nav {
     height: auto;
     padding: 16px 0;
@@ -750,5 +1521,36 @@ body {
     gap: 12px;
     justify-content: center;
     padding: 0 20px;
+  }
+  .master-page {
+    padding: 24px 20px 60px 20px;
+  }
+  .master-title {
+    font-size: 36px;
+  }
+  .master-subtitle {
+    font-size: 18px;
+    margin-bottom: 24px;
+  }
+  .master-badges {
+    gap: 12px;
+  }
+  .master-badge {
+    min-height: 56px;
+    padding: 12px 18px;
+  }
+  .master-section {
+    margin-top: 56px;
+  }
+  .master-section-title {
+    font-size: 30px;
+    line-height: 38px;
+    margin-bottom: 24px;
+  }
+  .master-chart {
+    height: 360px;
+  }
+  .master-infos {
+    grid-template-columns: 1fr;
   }
 }

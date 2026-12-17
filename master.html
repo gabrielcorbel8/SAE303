@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>M2Droit — Détails du master</title>
+
+  <!-- Feuilles de style -->
+  <link rel="stylesheet" href="css/main.css?v=26">
+</head>
+
+<body>
+  <div class="site-wrapper">
+
+    <!-- 1. Navigation / En-tête -->
+    <header class="header-nav" role="banner">
+      <div class="header-container">
+        <a href="index.html" class="header-brand" aria-label="M2Droit - Retour à l'accueil">
+          <img src="assets/images/logo-header.png" alt="Logo M2Droit" class="header-logo" width="62" height="62">
+          <span class="brand-title">M2Droit</span>
+        </a>
+
+        <nav class="main-navigation" role="navigation" aria-label="Navigation principale">
+          <ul class="nav-menu">
+            <li class="nav-item active">
+              <a href="index.html#catalogue" class="nav-link">Catégories</a>
+            </li>
+            <li class="nav-item">
+              <a href="carte.html" class="nav-link">Carte des masters</a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content" class="master-page">
+      <!-- 2. Lien de retour -->
+      <div class="master-back">
+        <a href="index.html#catalogue" id="back-link" class="back-link">
+          <span aria-hidden="true">&larr;</span> Retour aux résultats
+        </a>
+      </div>
+
+      <!-- Message d'état (chargement / erreur) -->
+      <div id="master-status" class="master-status" role="status">
+        <p>Chargement de la formation...</p>
+      </div>
+
+      <!-- Contenu rempli par scripts/master.js -->
+      <div id="master-content" hidden>
+
+        <!-- 3. En-tête du master -->
+        <section class="master-hero" aria-labelledby="master-title">
+          <div class="master-logo">
+            <img id="master-logo-img" alt="" width="220" height="138" hidden>
+            <span id="master-logo-fallback" class="master-logo-fallback">logo</span>
+          </div>
+
+          <div class="master-hero-text">
+            <h1 id="master-title" class="master-title"></h1>
+            <p id="master-subtitle" class="master-subtitle"></p>
+
+            <ul class="master-badges">
+              <li class="master-badge">Alternance : <span id="badge-alternance"></span></li>
+              <li class="master-badge">Prix : <span id="badge-prix"></span></li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- Choix du parcours (affiché seulement si la formation a plusieurs parcours) -->
+        <section id="parcours-choix" class="master-parcours" aria-labelledby="parcours-heading" hidden>
+          <h2 id="parcours-heading" class="master-section-title">Parcours</h2>
+          <p id="parcours-resume" class="master-parcours-resume"></p>
+          <div class="filter-input-wrap master-parcours-select">
+            <label for="parcours-select" class="visually-hidden">Choisir un parcours</label>
+            <select id="parcours-select" class="filter-select"></select>
+            <span class="select-arrow" aria-hidden="true">&#x2304;</span>
+          </div>
+        </section>
+
+        <!-- 4. Informations complémentaires -->
+        <section class="master-section" aria-labelledby="infos-heading">
+          <h2 id="infos-heading" class="master-section-title">Informations complémentaires</h2>
+          <dl class="master-infos">
+            <div class="master-info">
+              <dt>Établissement :</dt>
+              <dd id="info-etablissement"></dd>
+            </div>
+            <div class="master-info">
+              <dt>Mention :</dt>
+              <dd id="info-mention"></dd>
+            </div>
+            <div class="master-info">
+              <dt>Parcours :</dt>
+              <dd id="info-parcours"></dd>
+            </div>
+            <div class="master-info">
+              <dt>Secteur disciplinaire :</dt>
+              <dd id="info-secteur"></dd>
+            </div>
+            <div class="master-info">
+              <dt>Numéro UAI :</dt>
+              <dd id="info-uai"></dd>
+            </div>
+            <div class="master-info">
+              <dt>Identifiant Mon Master :</dt>
+              <dd id="info-ifc"></dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- 5. Taux d'accès par formation précédente : amphithéâtre de 100 places (scripts/master.js + MAINAPP.viz) -->
+        <section class="master-section" aria-labelledby="stats-heading">
+          <h2 id="stats-heading" class="master-section-title">Taux d'accès par formation précédente</h2>
+          <div class="master-chart-card">
+            <div id="filiere-choix" class="amphi-controles" hidden>
+              <div class="amphi-choix">
+                <label for="filiere-select" class="filter-label">Formation précédente des candidats</label>
+                <div class="filter-input-wrap">
+                  <select id="filiere-select" class="filter-select"></select>
+                  <span class="select-arrow" aria-hidden="true">&#x2304;</span>
+                </div>
+              </div>
+              <div class="amphi-stat">
+                <span id="amphi-pastille" class="amphi-pastille" aria-hidden="true"></span>
+                <span class="amphi-stat-texte">
+                  <strong id="amphi-taux" class="amphi-taux"></strong>
+                  <span id="amphi-resume"></span>
+                </span>
+              </div>
+            </div>
+            <div id="master-chart" class="master-chart amphi-zone">
+              <p class="master-chart-message">Chargement des statistiques...</p>
+            </div>
+            <p id="master-chart-caption" class="master-chart-caption"></p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- 6. Pied de page (Footer) -->
+    <footer class="site-footer" role="contentinfo">
+      <div class="footer-container">
+        <a href="index.html" class="footer-brand">M2Droit</a>
+        <a href="#rgpd" id="rgpd-link" class="footer-link">RGPD</a>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Modal RGPD -->
+  <div id="rgpd-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rgpd-title">
+    <div class="modal-content">
+      <button type="button" id="rgpd-close-btn" class="modal-close-btn"
+        aria-label="Fermer la fenêtre">&times;</button>
+      <h3 id="rgpd-title" class="modal-title">Protection des données (RGPD)</h3>
+      <div class="modal-body">
+        <p style="margin-bottom: 14px;">
+          Conformément au Règlement Général sur la Protection des Données (RGPD) et à la loi Informatique et
+          Libertés, le portail <strong>M2Droit</strong> s'engage à garantir la confidentialité et la sécurité de
+          vos données personnelles.
+        </p>
+        <p style="margin-bottom: 14px;">
+          <strong>Finalités du traitement :</strong> Les informations recueillies sur ce site ont pour seul but de
+          faciliter la recherche et l'orientation des étudiants vers les formations de Master 2 en droit. Aucune
+          donnée personnelle n'est commercialisée ni transmise à des tiers sans votre consentement explicite.
+        </p>
+        <p style="margin-bottom: 14px;">
+          <strong>Vos droits :</strong> Vous disposez d'un droit d'accès, de rectification, de portabilité et de
+          suppression de vos données personnelles en contactant le délégué à la protection des données (DPO) de la
+          plateforme.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="scripts/storage.js?v=3"></script>
+  <script src="scripts/network.js?v=20"></script>
+  <script src="scripts/visDataPreprocessor.js?v=25"></script>
+  <script src="scripts/visualisations.js?v=30"></script>
+  <script src="scripts/master.js?v=19"></script>
+</body>
+
+</html>
