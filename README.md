@@ -1,92 +1,288 @@
-# Demonstration de l'exploitation de Masters-stats-api avec fetch et echarts
+# Documentation administrateur – M2Droit
 
-![Diagramme de composant de l'application web](./documentation/componentDiagram.png "Diagramme de composant de l'application web")
+*Version du 18 décembre 2026*
 
-__Diagramme de composants de l'application web__
+Ce document s'adresse aux personnes chargées d'installer, de mettre à jour et de maintenir le site M2Droit. Il ne contient aucun mot de passe ni aucune clé d'accès : le site n'en utilise pas.
 
-## Prérequis :
+**Sommaire**
 
-_Si vous récupérez ce projet depuis un dépôt GIT :_
+1. [Rappel de présentation](#1-rappel-de-présentation)
+2. [Présentation technique](#2-présentation-technique)
+3. [Guide de déploiement](#3-guide-de-déploiement)
+4. [Exploitation et maintenance](#4-exploitation-et-maintenance)
+5. [Sécurité et données personnelles](#5-sécurité-et-données-personnelles)
+6. [Glossaire](#6-glossaire)
 
-- node.js ≥ 22
-- un serveur HTTP ou un live serveur d'IDE
+---
 
-_Si vous récupérez ce projet depuis une archive zip :_
+## 1. Rappel de présentation
 
-- un serveur HTTP ou un _live server_ d'IDE
+### 1.1. L'application
 
-## Mise en oeuvre :
+M2Droit aide les étudiants à trouver un master en droit ou en sciences politiques en France. Le site rassemble 1 171 parcours, regroupés en environ 600 fiches : les parcours d'une même mention, proposés par un même établissement dans une même ville, forment une seule fiche.
 
-_Si vous récupérez ce projet depuis un dépôt GIT :_
+Le site est disponible en français uniquement, sur ordinateur et sur mobile.
 
-- installez les dépendances avec npm: `npm install`
-- accès à la page index.html depuis votre serveur HTTP (ou votre _live server_)
+### 1.2. Les trois pages
 
-_Si vous récupérez ce projet depuis une archive zip :_
+| Page | Ce qu'elle propose |
+|---|---|
+| `index.html` – Accueil | Recherche par ville, mention et formation précédente. Deux graphiques : taille des promotions et top 10 des parcours les plus demandés en sciences politiques. Résultats par pages de 12 fiches. |
+| `master.html` – Fiche d'un master | Établissement, mention, parcours, secteur disciplinaire et identifiants. Un amphithéâtre de 100 places représente le taux d'accès selon la formation précédente des candidats. |
+| `carte.html` – Carte des masters | Carte de France avec un pointeur par ville, outre-mer compris. Un clic sur un pointeur n'affiche que les masters de la ville. |
 
-- accès à la page index.html depuis votre serveur HTTP (ou votre _live server_)
+### 1.3. Ce que l'administrateur gère
 
-## Composants
+M2Droit n'a **ni interface d'administration, ni base de données, ni compte utilisateur**. Le site affiche des données fournies par d'autres services.
 
-L'application est composée de 6 composants répartis sur 5 fichiers : network.js, storage.js vizDataPreprocessor.js, visualisations.js et main.js.
+| Élément | Qui s'en occupe |
+|---|---|
+| Fichiers du site, mise en ligne, mises à jour | Administrateur de M2Droit |
+| Formations, établissements et statistiques (API Masters Stats) | Le Mans Université |
+| Logos des établissements | Plateforme Mon Master |
 
-Les composants, illustrés en bleu, sont des regroupements conceptuels de fonctions ayant une thématique commune.
+Une erreur dans une fiche (intitulé, ville, parcours) ne se corrige donc pas dans M2Droit. Il faut la signaler au responsable de l'API.
 
-Les méthodes préfixées avec un plus "+" sont "publiques", exposées par l'interface modélisée dans le schéma par un rond bleu, et dans le code via un objet global rattaché à la constante window du navigateur sous la propriété "MAINAPP". C'est une manière ancienne mais simple et efficace de paratager des données (fonctions, constantes...) entre différents scripts de la page. Ainsi chaque script de composant qui doit exposer son interface de fonction "publiques" commencera par créer cet objet MAINAPP s'il n'existe pas déjà puis attaché à ce dernier son interface (ex.: viz, storage...).
+### 1.4. Contacts
 
-Le composant violet "REST API" représente l'API REST distante d'accès aux données
+- **Application** : Gabriel Corbel, au sein de l'agence.
+- **Hébergement et API Masters Stats** : Le Mans Université.
 
-## Data Loader, dans network.js
+---
 
-Ce composant est responsable de l'accès aux réseau pour exploiter l'API REST. Il offre pour cette démonstration deux fonctions : 
-- _loadEntities_ récupère sous forme de dictionnaire d'entités par id les académies, les régions, les secteurs disciplinaires et les disciplines.
-- _requestStats_ effectue de requête de récupération de statistiques d'après des filtres et des paramètres de retours.
+## 2. Présentation technique
 
-## App Storage Manager, dans storage.js
+### 2.1. Architecture
 
-Ce composant est responsable du stockage en mémoire des données de l'application web. C'est un système de stockage clé-valeur qui permet de stocker n'importe quelle structure de données associée à une clé. Dans son implémentation actuelle, le stockage est un simple objet en mémoire vive, donc perdu au rechargement de la page (ou à la fermeture de celle-ci).
+M2Droit est un site statique en HTML, CSS et JavaScript. Tout s'exécute dans le navigateur du visiteur : le serveur web se contente d'envoyer les fichiers. Il n'y a ni PHP, ni Node.js, ni étape de compilation.
 
-## HeatMap Viz Manager, dans visualisations.js
+```
+                        ┌─► Serveur web M2Droit   pages, styles, scripts, polices, fond de carte
+                        │
+Navigateur du visiteur ─┼─► API Masters Stats     formations et statistiques
+                        │
+                        ├─► Mon Master            logos des établissements
+                        │
+                        └─► jsDelivr (CDN)        bibliothèque ECharts (graphiques et carte)
+```
 
-Ce composant gère la visualisation de carte de chaleur (heatmap) des moyennes de salaires médians net temps plein par discipline et région. Celui-ci expose 3 fonctions "publiques" pour gérer la visualisation :
-- createSalaireHeatmap, pour créer la visualisation intiale ;
-- updateSalaireHeatmapData, pour mettre à jour la visualisation avec de nouvelles données ;
-- updateSalaireHeatmapTitle, pour mettre à jour le titre de la visualisation.
+### 2.2. Services externes
 
-## Lines Vis Manager, dans visualisations.js
+Le site a besoin de ces trois services. Aucun ne demande de clé d'accès.
 
-Ce composant gère la visualisation de courbes d'évolution dans le temps des moyennes de de salaires médians net temps plein, soit par discipline pour une région selectionnée, soit par région pour une disicpline selectionnée. Celui-ci expose de la même manière 3 fonctions "publiques" pour gérer la visualisation :
-- createSalaireLines, pour créer la visualisation intiale ;
-- updateSalaireLinesData, pour mettre à jour la visualisation avec de nouvelles données ;
-- updateSalaireLinesTitle, pour mettre à jour le titre de la visualisation.
+| Service | Adresse | Si le service est indisponible |
+|---|---|---|
+| API Masters Stats | `https://la-lab4ce.univ-lemans.fr/masters-stats/api/rest` | Aucun master ne s'affiche, un message d'erreur apparaît |
+| jsDelivr | `https://cdn.jsdelivr.net/npm/echarts@5.5.1/` | Les graphiques de l'accueil et la carte ne s'affichent pas |
+| Mon Master | `https://monmaster.gouv.fr/api/logo/{code UAI}` | Les logos manquent, le reste fonctionne |
 
-## Data viz preprocessor, dans vizDataPreprocessor.js
+Appels faits à l'API Masters Stats :
 
-Ce composant permet de préparer les données en vue de leur visualisation. Il offre deux fonctions publiques pour préparer les données pour la visualisation de carte de chaleur et pour la visualisation des courbes d'évolution des salaires dans le temps.
+| Appel | Utilisation |
+|---|---|
+| `GET /formations?q=droit&full-details=1` | Liste de tous les parcours |
+| `GET /formations/{ifc}?full-details=1` | Détail d'un parcours |
+| `GET /academies`, `/secteurs-disciplinaires`, `/etablissements`, `/mentions` | Référentiels |
+| `POST /stats/search` | Statistiques de candidatures |
 
-## Ochestrator, dans main.js
+### 2.3. Organisation des fichiers
 
-Ce composant particulier n'offre pas d'interface de fonction publiques, mais le point d'entrée de l'application. Sa fonction _main()_ est la première exécutée, responsable de
-1. la création initiales des visualisations par les composants __HeatMap Viz Manager__ et __Lines Vis Manager__, avec la mise en place de gestionnaires d'évènements (click) pour la heatmap (fonctions callback _onSelectDisciplineByNom_ et _onSelectRegionByNom_)
-2. la récupération des données via le composant __Data Loader__,
-3. le calcul de données simplifiées (cf code-source, tableau de quadruplet) pas sa fonction "privée" _creerMoyennesSalairesParAnneeRegionDiscipline()_
-4. le stockage de ces données via le composant __App Storage Manager__,  
-5. un premier affichage de la visualition heatmap par sa fonction privée _updateVisualisations()_ qui s'appuie sur les composants __App Storage Manager__, __Data viz preprocessor__ et __HeatMap Viz Manager__
+```
+index.html, master.html, carte.html    les trois pages
+css/main.css                           styles du site
+scripts/
+  storage.js                           mémoire de l'application
+  network.js                           tous les appels réseau, adresse de l'API
+  visDataPreprocessor.js               mise en forme des données
+  visualisations.js                    graphiques, amphithéâtre et carte
+  cards.js                             affichage d'une fiche dans les listes
+  main.js, master.js, carte.js         démarrage de chaque page
+assets/
+  data/franceRegions.json              fond de carte des régions
+  fonts/                               polices Stretch Pro et Utendo
+  images/                              logo, mascotte et pointeur de la carte
+```
 
-Par la suite, les gestionnaire dévènements _onSelectDisciplineByNom_ et _onSelectRegionByNom_ invoqueront la fonction _updateVisualisations()_ qui mettra à jour la visualisation de courbes en s'appuie sur les composants __App Storage Manager__,  __Data viz preprocessor__ et __Lines Vis Manager__.
+Les scripts communiquent entre eux par un objet commun, `window.MAINAPP`. Leur ordre de chargement dans les pages HTML est donc important : il ne faut pas le modifier.
 
-# Notes :
+Les fichiers `package.json`, `package-lock.json` et `js/script.js` viennent du projet de départ. Le site ne s'en sert pas.
 
-- Il n'est pas forcément d'obligatoire d'avoir un composant par fichier, bien que cela soit souvent recommandé pour ne pas avoir de fichiers trop gros et ainsi ne pas diminuer la lisibilité du code et son maintien.
-- Dans notre cas, les composants sont purement conceptuels, il n'ont pas d'existence propre dans le code, qui ne fait que recenser des fonctions et en exposer certaines par des interfaces partagées (via l'objet commun MAINAPP.viz)
-- La modélisation conceptuelle a un intérêt majeur : elle permet de facilement vous situer dans le code, de rationnaliser son organisation et de permettre d'ajouter de nouvelles fonctionnalités, de complexifier l'application en diminuant les risque de régressions fonctionnelles et de problème d'effet de bord. 
-  - Par exemple, nous pourrions décider de faire évoluer le composant __App Storage Manager__ pour exploiter les capacité du navigateur à stocker localement nos données (localStorage, sessionStorage) pour permettre de les retrouver à la prochaine ouverture de la page. Si nous respectons l'interface exposée (i.e. : les signatures de fonctions "publiques" du composant) alors le risque d'effet de bord sur le reste est quasi nul.
-- la séparation du code en différent fichier a un avantage important : la diminution du code-source par fichier et son organisation logique, ce qui simplifie sa compréhension et sa maintenance. Dans le cas présent, elle présente un inconvient : l'augmentation de nombre de fichier à télécharger par le navigateur, et le besoin de passer passer par une structure "globale" commune (dans cette démo MAINAPP), qui n'est pas des plus élégant. Toutefois, si vous souhaitez découvrir comment vous pourriez vous passer de cette technique en conservant cette approche de développement par composants, n'hésitez-pas à consulter ces ressources technologiques :
-  - Module ECMASCRIPT https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules
-    - C'est le système de module officiel supporté nativement par tous les navigateurs modernes
-    - il ressemble à ce que vous avez en PHP et Java (import ...)
-    - il permet de séparer notre code en différent fichier sans avoir à utiliser la technique de variable partagée et sans avoir à référencer tous nos script dans la page index.html
-    - il permet d'optimiser votre code automatiquement (ex.: Tree shaking)
-    - il permet d'obtenir de meilleurs performance, notamment en utilisant les fonctionnalités de chargement asynchrone des modules (le navigateur charge un module uniquement au moment où il en a besoin et pas dès le début au chargement de la page)
+### 2.4. Données utilisées
 
+| Donnée | Champ de l'API | Remarque |
+|---|---|---|
+| Identifiant du parcours | `ifc` | Présent dans l'adresse des fiches : `master.html?ifc=…` |
+| Code de l'établissement | `etabUai` | Sert aussi à trouver le logo |
+| Classement | `mention`, `secteur_disciplinaire`, `discipline` | 87 mentions |
+| Lieu | `ville`, `code_postal`, `lieux`, `latitude`, `longitude` | Voir les limites en 2.6 |
+| Statistiques | `nb` (candidatures), `prop` (propositions d'admission), `capacite` (places) | Campagne 2023, la seule disponible à ce jour |
 
+Calculs faits par le site :
+
+- **Taux d'accès** : propositions d'admission ÷ candidatures. Les chiffres de plusieurs parcours sont additionnés.
+- **Taille des promotions** : petite jusqu'à 15 places, moyenne de 16 à 25, grande au-delà de 25.
+- **Filtre « Formation précédente »** : garde les masters qui ont fait au moins une proposition à des candidats venant de cette formation.
+
+### 2.5. Mémoire et cache
+
+- **Réponses de l'API** : l'API autorise le navigateur à les garder 24 heures. Une correction dans les données peut donc mettre une journée à apparaître chez un visiteur. Cela ne concerne pas les statistiques de candidatures.
+- **Dernière recherche** : elle est gardée dans l'onglet (`sessionStorage`, clé `m2droit.catalogue`) pour le retour aux résultats. Elle s'efface à la fermeture de l'onglet.
+- **Scripts et styles** : chaque fichier porte un numéro de version (`main.css?v=26`). Il faut l'augmenter à chaque modification (voir 3.5).
+
+### 2.6. Limites connues
+
+| Limite | Conséquence |
+|---|---|
+| L'API indique l'alternance pour tous les parcours | Chaque fiche affiche « Alternance : Oui », même si c'est faux |
+| L'API ne fournit pas les prix | Le site affiche une valeur fixe, qui dépend de l'alternance. Toutes les fiches indiquent donc « Prise en charge entreprise / OPCO » |
+| L'API place environ 200 parcours dans une mauvaise ville | La carte corrige ces erreurs, mais pas l'accueil ni les fiches. Une recherche sur « Lyon » oublie par exemple des parcours lyonnais |
+| Quelques formations sont hors du fond de carte (Nouvelle-Calédonie, Polynésie, étranger) | Elles n'ont pas de pointeur, mais restent dans la liste |
+| Mon Master n'a pas de logo pour le code utilisé pour l'Université Toulouse Capitole, et l'image de remplacement `assets/card-placeholder.svg` est absente du projet | Une image cassée apparaît sur ses fiches dans les listes |
+
+---
+
+## 3. Guide de déploiement
+
+### 3.1. Prérequis
+
+**Côté serveur**
+
+- Un hébergement web capable de servir des fichiers statiques (Apache, Nginx ou équivalent), avec 2 Mo d'espace libre.
+- Un accès pour déposer les fichiers (SFTP, SSH ou interface de l'hébergeur), fourni par l'hébergeur.
+- Le HTTPS, recommandé.
+
+**Côté visiteur**
+
+- JavaScript activé et une connexion internet.
+- Un navigateur récent : Chrome ou Edge 105, Firefox 121, Safari 15.4, ou une version plus récente.
+
+Il n'y a **rien à configurer** : ni base de données, ni clé, ni variable d'environnement.
+
+### 3.2. Préparer les fichiers
+
+Récupérer le projet, puis copier dans un dossier à part ce qui doit être mis en ligne :
+
+```bash
+git clone https://github.com/gabrielcorbel8/SAE303.git
+cd SAE303
+mkdir ../m2droit
+cp -R index.html master.html carte.html css scripts assets ../m2droit/
+```
+
+Ne pas mettre en ligne le reste du dépôt : `.git`, `README.md`, `dossier-administrateur.md`, `package.json`, `package-lock.json` et `js/`.
+
+### 3.3. Tester avant la mise en ligne
+
+Ouvrir un fichier HTML par double-clic ne suffit pas : la carte ne se charge pas sans serveur web. Avec Python installé :
+
+```bash
+cd ../m2droit
+python3 -m http.server 8080
+```
+
+Ouvrir ensuite `http://localhost:8080` et dérouler les vérifications du point 3.6. `Ctrl + C` arrête le serveur.
+
+### 3.4. Mettre en ligne
+
+1. Déposer **le contenu** du dossier `m2droit` dans le dossier public de l'hébergement, en gardant la même arborescence. Exemple en SSH, avec les informations données par l'hébergeur :
+
+   ```bash
+   scp -r ./* utilisateur@serveur:/chemin/du/site/
+   ```
+
+2. Ouvrir l'adresse du site et dérouler les vérifications du point 3.6.
+
+Le site fonctionne à la racine d'un domaine ou dans un sous-dossier, sans modification.
+
+### 3.5. Publier une nouvelle version
+
+1. **Garder une copie** du dossier actuellement en ligne.
+2. **Récupérer la nouvelle version** avec `git pull`.
+3. **Vérifier les numéros de version.** Pour chaque fichier modifié dans `css/` ou `scripts/`, le nombre après `?v=` doit avoir augmenté dans **toutes les pages HTML** qui l'utilisent. Sinon, certains visiteurs garderont l'ancien fichier.
+4. **Préparer, tester et déposer** les fichiers (points 3.2 à 3.4), en commençant par un dossier `m2droit` vide.
+5. **Vérifier** le site en ligne (point 3.6).
+
+**En cas de problème**, remettre en ligne la copie faite à l'étape 1. Aucune donnée ne peut être perdue, puisque le site n'en enregistre pas.
+
+### 3.6. Vérifications
+
+- [ ] **Accueil** : les deux graphiques s'affichent et les trois filtres sont utilisables.
+- [ ] **Recherche** : « Rennes » puis « Rechercher » affiche des fiches avec leur logo.
+- [ ] **Fiche** : un clic sur une fiche ouvre la page du master, avec l'amphithéâtre et son taux d'accès.
+- [ ] **Retour** : « Retour aux résultats » retrouve la même liste.
+- [ ] **Carte** : les pointeurs s'affichent et un clic sur l'un d'eux filtre la liste.
+- [ ] **Mobile** : les trois pages restent lisibles sur un téléphone.
+
+### 3.7. Changer l'adresse de l'API
+
+L'adresse est définie à un seul endroit, la constante `BASE_API_URL` dans `scripts/network.js`. Après modification, augmenter le numéro de version de `network.js` dans les trois pages.
+
+La nouvelle API doit être en HTTPS si le site l'est aussi, et autoriser les appels venant d'un autre domaine (CORS). L'API actuelle remplit ces deux conditions.
+
+---
+
+## 4. Exploitation et maintenance
+
+### 4.1. Résoudre un problème
+
+Pour un diagnostic, ouvrir les outils de développement du navigateur (`F12`). Les messages du site commencent par `[M2Droit]` dans l'onglet *Console*.
+
+| Symptôme | Cause probable | Que faire |
+|---|---|---|
+| « Erreur de chargement des données » | API indisponible | Ouvrir `https://la-lab4ce.univ-lemans.fr/masters-stats/api/rest/academies`. Sans réponse, contacter Le Mans Université |
+| Les masters s'affichent, mais pas les graphiques ni la carte | jsDelivr bloqué ou indisponible | Tester depuis un autre réseau et vérifier le pare-feu |
+| « La carte n'a pas pu être chargée » | `franceRegions.json` absent, ou page ouverte sans serveur web | Vérifier que `assets/data/` est en ligne |
+| Une modification n'apparaît pas | Ancien fichier en cache | Vérifier les numéros `?v=`, puis recharger avec `Ctrl + F5` (`Cmd + Maj + R` sur Mac) |
+| Polices ou images absentes | Fichier manquant, ou majuscules différentes dans son nom | Comparer avec l'arborescence du point 2.3 |
+| Une ville est mal placée sur la carte | Erreur de localisation dans l'API | Compléter la table `VILLES_CONNUES` dans `scripts/visDataPreprocessor.js` et signaler l'erreur |
+
+### 4.2. Nouvelle campagne d'admission
+
+Le site utilise automatiquement l'année la plus récente fournie par l'API : il n'y a rien à importer. Une fois les données mises à jour par Le Mans Université :
+
+1. Dérouler les vérifications du point 3.6.
+2. Ouvrir la carte et chercher d'éventuels pointeurs mal placés, par exemple pour un nouvel établissement.
+3. Mettre à jour les chiffres cités dans ce document.
+
+### 4.3. Sauvegardes
+
+Le code source et son historique sont conservés sur GitHub. Le site n'enregistre aucune donnée, il n'y a donc rien d'autre à sauvegarder. La sauvegarde des données de l'API relève de Le Mans Université.
+
+### 4.4. Mettre à jour ECharts
+
+La version d'ECharts est fixée à 5.5.1 dans les trois pages HTML. Pour en changer, modifier l'adresse dans chacune d'elles, puis tester les graphiques et la carte avant la mise en ligne.
+
+---
+
+## 5. Sécurité et données personnelles
+
+### 5.1. Sécurité
+
+- Le site n'a ni compte, ni mot de passe, ni clé. L'accès à protéger est celui de l'hébergement et du dépôt GitHub.
+- Ne jamais ajouter de clé ou de mot de passe dans les fichiers : tout visiteur peut les lire.
+- Les mises à jour du serveur relèvent de l'hébergeur, celles du code et d'ECharts de l'agence.
+
+### 5.2. Données personnelles (RGPD)
+
+- M2Droit n'a ni formulaire d'inscription, ni outil de mesure d'audience, et ne dépose aucun cookie.
+- Le serveur de Mon Master, lui, peut déposer un cookie technique quand il envoie un logo.
+- Les critères de recherche restent dans l'onglet du visiteur et ne sont pas envoyés au serveur de M2Droit.
+- Les statistiques de candidatures sont des totaux par formation, sans information nominative.
+- Le navigateur du visiteur contacte directement Le Mans Université, Mon Master et jsDelivr. Ces services reçoivent donc son adresse IP, comme pour toute visite d'un site. Le serveur qui héberge M2Droit peut aussi la conserver dans ses journaux.
+
+Le texte d'information se trouve dans la fenêtre « RGPD », en bas de chaque page. Il est écrit dans les trois fichiers HTML : toute modification doit être faite trois fois. Il cite un délégué à la protection des données (DPO), nous n'avons pas mis de contact pour la rgpd étant donné que c'est un projet étudiant.
+
+---
+
+## 6. Glossaire
+
+| Terme | Définition |
+|---|---|
+| **API** | Service qui fournit des données à une application. |
+| **CDN** | Réseau de serveurs qui distribue des fichiers courants, ici la bibliothèque ECharts. |
+| **CORS** | Autorisation donnée par un serveur pour que d'autres sites utilisent ses données. |
+| **ECharts** | Bibliothèque JavaScript qui dessine les graphiques et la carte. |
+| **IFC** | Identifiant d'un parcours de master sur Mon Master. |
+| **Mention / parcours** | La mention est l'intitulé du diplôme, le parcours sa spécialisation. |
+| **Site statique** | Site composé de fichiers envoyés tels quels, sans programme côté serveur. |
+| **UAI** | Code officiel d'un établissement d'enseignement. |
