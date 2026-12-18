@@ -42,7 +42,7 @@
   /**
    * Compte les formations (un IFC = une promo) par taille de promo, d'après le nombre de places
    * de l'année de collecte la plus récente. Les formations sans nombre de places sont ignorées.
-   * @param {Object} reponse - Réponse de network.loadCandidaturesExperience() (bloc "general" requis)
+   * @param {Object} reponse - Réponse de network.loadCandidaturesDetailleesByIfcs() (bloc "general" requis)
    * @returns {Object} { total, categories: [{ cle, libelle, nb }] }
    */
   window.MAINAPP.vizDataPreprocessor.prepareDataForTypologiePromos = function (reponse) {
@@ -72,7 +72,7 @@
   /**
    * Classe les parcours d'un secteur disciplinaire par nombre de candidats (année de collecte la plus récente)
    * @param {Array<Object>} formations - formations normalisées (formatFormationItem), un élément par parcours
-   * @param {Object} reponse - Réponse de network.loadCandidaturesExperience() (bloc "general" requis)
+   * @param {Object} reponse - Réponse de network.loadCandidaturesDetailleesByIfcs() (bloc "general" requis)
    * @param {string} secteur - secteur disciplinaire retenu (ex. 'Sciences politiques')
    * @param {number} [limite=10] - nombre de parcours à garder
    * @returns {Array<Object>} [{ ifc, parcours, mention, etablissement, ville, candidats, places }] du plus demandé au moins demandé
@@ -107,7 +107,7 @@
   /**
    * Construit, pour chaque formation, la liste des formations précédentes dont les candidats
    * ont reçu au moins une proposition d'admission (année de collecte la plus récente).
-   * @param {Object} reponse - Réponse de network.loadCandidaturesExperience()
+   * @param {Object} reponse - Réponse de network.loadCandidaturesDetailleesByIfcs()
    * @returns {Object} dictionnaire { ifc: ['lg3', 'master', ...] }
    */
   window.MAINAPP.vizDataPreprocessor.buildFilieresAdmisesByIfc = function (reponse) {
@@ -131,151 +131,6 @@
         .filter((cle) => exp[cle] && exp[cle].prop > 0);
       return [ifc, filieres];
     }));
-  };
-
-  /**
-   * Prépare les données pour la visualisation en carte de chaleur des salaires nets moyens temps plein par discipline et par région.
-   * Retourne un tableau de noms de régions (regionNoms), un tableau de noms de disciplines (disciplineNoms), et un tableau de triplets [indexDiscipline, indexRegion, salaire].
-   * @param {Array} salairesAnneeRegDisc tableau de quadruplets [annee, regionId, discId, moyenne salaire]
-   * @param {Object} regionsById dictionnaire de régions par région id
-   * @param {Object} disicplinesById dictionnaire de disciplines par discipline id
-   * @returns {Object} {regionNoms, disciplineNoms, salaires}
-   */
-  window.MAINAPP.vizDataPreprocessor.prepareDataForSalaireHeatmap = function(salairesAnneeRegDisc, regionsById, disicplinesById) {
-    if (!salairesAnneeRegDisc || !regionsById || !disicplinesById) {
-      return { regionNoms: [], disciplineNoms: [], salaires: [] };
-    }
-
-    const regionNoms = Object.values(regionsById).map(({ nom }) => nom);
-    const disciplineNoms = Object.values(disicplinesById).map(({ nom }) => nom);
-    const indexRegionById = Object.values(regionsById).reduce((dico, { id }, idx) => {
-      dico[id] = idx;
-      return dico;
-    }, {});
-    const indexDisciplineById = Object.values(disicplinesById).reduce((dico, { id }, idx) => {
-      dico[id] = idx;
-      return dico;
-    }, {});
-
-    const dicoTriplets = salairesAnneeRegDisc.reduce((dico, [annee, regionId, discId, salaireMoyen]) => {
-      const key = `${regionId}-${discId}`;
-      const entree = dico[key];
-      if (entree) {
-        if (annee > entree.annee) {
-          entree.annee = annee;
-          entree.salaire = salaireMoyen;
-        }
-      } else {
-        dico[key] = {
-          regionId,
-          discId,
-          annee,
-          salaire: salaireMoyen
-        };
-      }
-      return dico;
-    }, {});
-
-    const tripletsSalaires = Object.values(dicoTriplets)
-      .filter(({ regionId, discId }) => indexRegionById[regionId] !== undefined && indexDisciplineById[discId] !== undefined)
-      .map(({ regionId, discId, salaire }) => [
-        indexRegionById[regionId],
-        indexDisciplineById[discId],
-        salaire
-      ]);
-
-    return {
-      regionNoms,
-      disciplineNoms,
-      salaires: tripletsSalaires,
-    };
-  };
-
-  /**
-   * Prépare les données pour la visualisation en lignes de l'évolution dans le temps des salaires par région pour une discipline donnée,
-   * ou par discipline pour une région donnée.
-   * @param {Array} salairesAnneeRegDisc tableau de quadruplets [annee, regionId, discId, moyenne salaire]
-   * @param {Object} regionsById dictionnaire de régions par région id
-   * @param {Object} disicplinesById dictionnaire de disciplines par discipline id
-   * @param {number|null} selectedDisciplineId id de la discipline sélectionnée
-   * @param {number|null} selectedRegionId id de la région sélectionnée
-   * @returns {Object} {legendes, annees, series, vizName}
-   */
-  window.MAINAPP.vizDataPreprocessor.prepareDataForSalaireLines = function(salairesAnneeRegDisc, regionsById, disicplinesById, selectedDisciplineId=null, selectedRegionId=null) {
-    if (selectedDisciplineId == null && selectedRegionId == null) {
-      throw new Error("Impossible de préparer les données pour la visu lines si ni une discipline ni une région n'est sélectionnée");
-    }
-    if (selectedDisciplineId != null && selectedRegionId != null) {
-      throw new Error("Impossible de préparer les données pour la visu lines si une discipline et une région sont toutes les deux sélectionnées");
-    }
-
-    if (selectedDisciplineId !== null) {
-      const salairesFiltres = salairesAnneeRegDisc.filter(([, , disciplineId]) => disciplineId === selectedDisciplineId);
-
-      const legendes = Array.from(new Set(salairesFiltres.map(([, regionId]) => regionId)))
-        .filter((regionId) => regionsById[regionId])
-        .map((regionId) => regionsById[regionId].nom)
-        .sort((rNom1, rNom2) => rNom1.localeCompare(rNom2));
-
-      const anneesConcernees = Array.from(new Set(salairesFiltres.map(([annee]) => annee))).sort((a1, a2) => a1 - a2);
-      const anneesIdxByAnnee = Object.fromEntries(anneesConcernees.map((annee, idx) => [annee, idx]));
-
-      const seriesByIdRegion = salairesFiltres.reduce((dico, [annee, regionId, , salaire]) => {
-        if (!regionsById[regionId]) return dico;
-        let entree = dico[regionId];
-        if (!entree) {
-          entree = {
-            nom: regionsById[regionId].nom,
-            salaires: Array(anneesConcernees.length).fill(null),
-          };
-          dico[regionId] = entree;
-        }
-        const anneeIdx = anneesIdxByAnnee[annee];
-        entree.salaires[anneeIdx] = salaire;
-        return dico;
-      }, {});
-
-      const discName = disicplinesById[selectedDisciplineId] ? disicplinesById[selectedDisciplineId].nom : `ID ${selectedDisciplineId}`;
-      return {
-        legendes,
-        annees: anneesConcernees,
-        series: Object.values(seriesByIdRegion),
-        vizName: `discipline ${discName}`,
-      };
-    } else {
-      const salairesFiltres = salairesAnneeRegDisc.filter(([, regionId]) => regionId === selectedRegionId);
-
-      const legendes = Array.from(new Set(salairesFiltres.map(([, , disciplineId]) => disciplineId)))
-        .filter((disciplineId) => disicplinesById[disciplineId])
-        .map((disciplineId) => disicplinesById[disciplineId].nom)
-        .sort((rNom1, rNom2) => rNom1.localeCompare(rNom2));
-
-      const anneesConcernees = Array.from(new Set(salairesFiltres.map(([annee]) => annee))).sort((a1, a2) => a1 - a2);
-      const anneesIdxByAnnee = Object.fromEntries(anneesConcernees.map((annee, idx) => [annee, idx]));
-
-      const seriesByIdDiscipline = salairesFiltres.reduce((dico, [annee, , disciplineId, salaire]) => {
-        if (!disicplinesById[disciplineId]) return dico;
-        let entree = dico[disciplineId];
-        if (!entree) {
-          entree = {
-            nom: disicplinesById[disciplineId].nom,
-            salaires: Array(anneesConcernees.length).fill(null),
-          };
-          dico[disciplineId] = entree;
-        }
-        const anneeIdx = anneesIdxByAnnee[annee];
-        entree.salaires[anneeIdx] = salaire;
-        return dico;
-      }, {});
-
-      const regName = regionsById[selectedRegionId] ? regionsById[selectedRegionId].nom : `ID ${selectedRegionId}`;
-      return {
-        legendes,
-        annees: anneesConcernees,
-        series: Object.values(seriesByIdDiscipline),
-        vizName: `région ${regName}`,
-      };
-    }
   };
 
   /**
@@ -317,58 +172,6 @@
   };
 
   /**
-   * Traitement et mapping des statistiques de candidatures d'un Master (Spécification section 4, page 3)
-   * Calcule le taux d'admission par filière d'origine :
-   * formule : (experience[filiere].accept / general.accept) * 100
-   * @param {Object} candidaturesResponse - Réponse de l'API POST /api/rest/stats/search pour les candidatures
-   * @returns {Array<Object>} Liste des statistiques annuelles formatées
-   */
-  window.MAINAPP.vizDataPreprocessor.formatCandidaturesStats = function (candidaturesResponse) {
-    if (!candidaturesResponse || !Array.isArray(candidaturesResponse.candidatures)) {
-      return [];
-    }
-
-    const filieres = FILIERES_PRECEDENTES.map(({ cle }) => cle);
-    const filieresLibelles = Object.fromEntries(FILIERES_PRECEDENTES.map(({ cle, libelle }) => [cle, libelle]));
-
-    return candidaturesResponse.candidatures.map((c) => {
-      const annee = c.identifiants ? c.identifiants.anneeCollecte : 'Inconnue';
-      const ifc = c.identifiants ? c.identifiants.formationIfc : null;
-      const gen = c.general || {};
-      const exp = c.experience || {};
-
-      const n_places = gen.capacite || 0;
-      const n_candidats = gen.nb || 0;
-      const n_classes = gen.clas || 0;
-      const n_proposition_admission = gen.prop || 0;
-      const totalAccept = gen.accept || 0;
-
-      // Calcul des taux d'admission par formation précédente
-      const tauxParFiliere = {};
-      filieres.forEach((f) => {
-        if (exp[f] && typeof exp[f].accept === 'number' && totalAccept > 0) {
-          tauxParFiliere[f] = Math.round((exp[f].accept / totalAccept) * 100);
-        } else {
-          tauxParFiliere[f] = 0;
-        }
-      });
-
-      return {
-        annee,
-        ifc,
-        n_places,
-        n_candidats,
-        n_classes,
-        n_proposition_admission,
-        totalAccept,
-        taux_admission_formation_precedente: tauxParFiliere,
-        filieresLibelles,
-        selectiviteTaux: n_candidats > 0 ? Math.round((n_places / n_candidats) * 100) : null
-      };
-    });
-  };
-
-  /**
    * Regroupe les parcours d'une même formation : l'API renvoie une entrée par parcours (un IFC chacun),
    * et plusieurs parcours partagent la même mention, le même établissement et la même ville.
    * Chaque groupe reprend les champs du premier parcours (identiques dans le groupe : mention, établissement,
@@ -397,26 +200,6 @@
       groupe.nbParcours = groupe.ifcs.length;
       return groupe;
     });
-  };
-
-  /**
-   * Additionne, année par année, les statistiques de candidatures de plusieurs parcours.
-   * Attention : une même personne peut candidater à plusieurs parcours, les totaux comptent donc des candidatures.
-   * @param {Array<Object>} statsFormatees - Résultat de formatCandidaturesStats() (plusieurs IFC)
-   * @returns {Array<Object>} une entrée par année { annee, n_candidats, n_classes, n_proposition_admission, totalAccept, n_places }
-   */
-  window.MAINAPP.vizDataPreprocessor.agregerCandidaturesStats = function (statsFormatees) {
-    if (!Array.isArray(statsFormatees)) return [];
-    const champs = ['n_candidats', 'n_classes', 'n_proposition_admission', 'totalAccept', 'n_places'];
-    const parAnnee = statsFormatees.reduce((dico, s) => {
-      if (!dico[s.annee]) {
-        dico[s.annee] = { annee: s.annee };
-        champs.forEach((c) => { dico[s.annee][c] = 0; });
-      }
-      champs.forEach((c) => { dico[s.annee][c] += s[c] || 0; });
-      return dico;
-    }, {});
-    return Object.values(parAnnee);
   };
 
   /**
@@ -456,64 +239,6 @@
       .filter((f) => f.nb > 0);
 
     return filieres.length > 0 ? { annee, filieres } : null;
-  };
-
-  /**
-   * Prépare les données de l'histogramme des candidatures d'une formation (page master.html).
-   * Retient l'année de collecte la plus récente et renvoie les indicateurs dans l'ordre de l'entonnoir de recrutement.
-   * @param {Array<Object>} statsFormatees - Résultat de formatCandidaturesStats()
-   * @returns {Object|null} { annee, categories, valeurs, n_places, tauxAcces } ou null si aucune donnée
-   */
-  window.MAINAPP.vizDataPreprocessor.prepareDataForCandidaturesHistogram = function (statsFormatees) {
-    if (!Array.isArray(statsFormatees) || statsFormatees.length === 0) {
-      return null;
-    }
-
-    // Année la plus récente
-    const derniere = statsFormatees.reduce((plusRecente, s) => (s.annee > plusRecente.annee ? s : plusRecente));
-
-    return {
-      annee: derniere.annee,
-      categories: ['Candidats', 'Classés', "Propositions d'admission", 'Admissions acceptées', 'Places'],
-      valeurs: [
-        derniere.n_candidats,
-        derniere.n_classes,
-        derniere.n_proposition_admission,
-        derniere.totalAccept,
-        derniere.n_places
-      ],
-      n_places: derniere.n_places,
-      // Part des candidats ayant reçu une proposition d'admission
-      tauxAcces: derniere.n_candidats > 0
-        ? Math.round((derniere.n_proposition_admission / derniere.n_candidats) * 100)
-        : null
-    };
-  };
-
-  /**
-   * Traitement et mapping des statistiques d'insertion professionnelle (Spécification section 3.B et 4)
-   * @param {Object} insertionProResponse - Réponse de l'API POST /api/rest/stats/search pour l'insertion pro
-   * @returns {Array<Object>} Liste des statistiques d'insertion pro formatées
-   */
-  window.MAINAPP.vizDataPreprocessor.formatInsertionProStats = function (insertionProResponse) {
-    if (!insertionProResponse || !Array.isArray(insertionProResponse.insertionsPro)) {
-      return [];
-    }
-
-    return insertionProResponse.insertionsPro.map((ins) => {
-      const annee = ins.identifiants ? ins.identifiants.anneeCollecte : null;
-      const salaireMedian = ins.salaire ? ins.salaire.netMedianTempsPlein : null;
-      const tauxEmploi = ins.emplois ? ins.emplois.tauxInsertion : null;
-      const partCadre = ins.emplois ? ins.emplois.partCadre : null;
-
-      return {
-        annee,
-        salaireNetMedian: salaireMedian,
-        tauxInsertion: tauxEmploi,
-        partCadre: partCadre,
-        donneesBrutes: ins
-      };
-    });
   };
 
 
@@ -613,7 +338,6 @@
         : mot.charAt(0).toUpperCase() + mot.slice(1)
     )).join('');
   }
-  window.MAINAPP.vizDataPreprocessor.nomDeVille = nomDeVille;
 
   /*
    * Correction des localisations fournies par l'API.

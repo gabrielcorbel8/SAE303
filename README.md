@@ -82,7 +82,6 @@ Appels faits à l'API Masters Stats :
 |---|---|
 | `GET /formations?q=droit&full-details=1` | Liste de tous les parcours |
 | `GET /formations/{ifc}?full-details=1` | Détail d'un parcours |
-| `GET /academies`, `/secteurs-disciplinaires`, `/etablissements`, `/mentions` | Référentiels |
 | `POST /stats/search` | Statistiques de candidatures |
 
 ### 2.3. Organisation des fichiers
@@ -105,7 +104,7 @@ assets/
 
 Les scripts communiquent entre eux par un objet commun, `window.MAINAPP`. Leur ordre de chargement dans les pages HTML est donc important : il ne faut pas le modifier.
 
-Les fichiers `package.json`, `package-lock.json` et `js/script.js` viennent du projet de départ. Le site ne s'en sert pas.
+Les fichiers `package.json` et `package-lock.json` viennent du projet de départ. Le site ne s'en sert pas.
 
 ### 2.4. Données utilisées
 
@@ -169,7 +168,7 @@ mkdir ../m2droit
 cp -R index.html master.html carte.html css scripts assets ../m2droit/
 ```
 
-Ne pas mettre en ligne le reste du dépôt : `.git`, `README.md`, `dossier-administrateur.md`, `package.json`, `package-lock.json` et `js/`.
+Ne pas mettre en ligne le reste du dépôt : `.git`, `README.md`, `dossier-administrateur.md`, `package.json` et `package-lock.json`.
 
 ### 3.3. Tester avant la mise en ligne
 

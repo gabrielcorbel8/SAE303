@@ -26,116 +26,6 @@
   const BASE_API_URL = 'https://la-lab4ce.univ-lemans.fr/masters-stats/api/rest';
 
   /**
-   * Récupère la liste des académies, construit et retourne un dictionnaire d'académies par id
-   * ainsi qu'un dictionnaire de régions par id
-   * Endpoint : GET /api/rest/academies
-   * @returns {Promise<{academiesById: Object, regionsById: Object, academiesList: Array}>}
-   */
-  function loadAcademies() {
-    return fetch(`${BASE_API_URL}/academies`)
-      .then((reponse) => {
-        if (!reponse.ok) {
-          throw new Error(`Erreur serveur lors du chargement des académies (code ${reponse.status}).`);
-        }
-        return reponse.json();
-      })
-      .then((academies) => {
-        // Créer un dictionnaire (objet) d'académies par id
-        const academiesById = Object.fromEntries(academies.map((academie) => [academie.id, academie]));
-        // Créer un dictionnaire (objet) de région par id
-        const regionsById = Object.fromEntries(academies.map((academie) => [academie.regionId, {
-          id: academie.regionId,
-          nom: academie.regionNom
-        }]));
-        // Retourne les dictionnaires et la liste brute
-        return {
-          academiesById,
-          regionsById,
-          academiesList: academies
-        };
-      });
-  }
-
-  /**
-   * Récupère la liste des secteurs disciplinaires, construit et retourne un dictionnaire de sect. disc. par id
-   * et un dictionnaire de discipline par id
-   * Endpoint : GET /api/rest/secteurs-disciplinaires
-   * @returns {Promise<{secteursDiscById: Object, disicplinesById: Object, secteursDiscList: Array}>}
-   */
-  function loadSecteurDisciplinaires() {
-    return fetch(`${BASE_API_URL}/secteurs-disciplinaires`)
-      .then((reponse) => {
-        if (!reponse.ok) {
-          throw new Error(`Erreur serveur lors du chargement des secteurs disciplinaires (code ${reponse.status}).`);
-        }
-        return reponse.json();
-      })
-      .then((secteursDisc) => {
-        // Créer un dictionnaire (objet) de secteur disciplinaire par id
-        const secteursDiscById = Object.fromEntries(secteursDisc.map((secDisc) => [secDisc.id, secDisc]));
-        // Créer un second dictionnaire (objet) de discipline par id
-        const disicplinesById = Object.fromEntries(secteursDisc.map((secDisc) => [secDisc.disciplineId, {
-          id: secDisc.disciplineId,
-          nom: secDisc.disciplineNom,
-        }]));
-        // Retourne les dictionnaires et la liste brute
-        return {
-          secteursDiscById,
-          disicplinesById,
-          secteursDiscList: secteursDisc
-        };
-      });
-  }
-
-  /**
-   * Récupère la liste des établissements, construit et retourne un dictionnaire d'établissements par UAI
-   * Endpoint : GET /api/rest/etablissements
-   * Structure retournée par l'API : [{ uai, nom, academieId }]
-   * @returns {Promise<{etablissementsByUai: Object, etablissementsList: Array}>}
-   */
-  function loadEtablissements() {
-    return fetch(`${BASE_API_URL}/etablissements`)
-      .then((reponse) => {
-        if (!reponse.ok) {
-          throw new Error(`Erreur serveur lors du chargement des établissements (code ${reponse.status}).`);
-        }
-        return reponse.json();
-      })
-      .then((etablissements) => {
-        // Créer un dictionnaire (objet) d'établissements indexé par UAI
-        const etablissementsByUai = Object.fromEntries(etablissements.map((etab) => [etab.uai, etab]));
-        return {
-          etablissementsByUai,
-          etablissementsList: etablissements
-        };
-      });
-  }
-
-  /**
-   * Récupère la liste des mentions de Master, construit et retourne un dictionnaire de mentions par id
-   * Endpoint : GET /api/rest/mentions
-   * Structure retournée par l'API : [{ id, nom, secDiscId }]
-   * @returns {Promise<{mentionsById: Object, mentionsList: Array}>}
-   */
-  function loadMentions() {
-    return fetch(`${BASE_API_URL}/mentions`)
-      .then((reponse) => {
-        if (!reponse.ok) {
-          throw new Error(`Erreur serveur lors du chargement des mentions (code ${reponse.status}).`);
-        }
-        return reponse.json();
-      })
-      .then((mentions) => {
-        // Créer un dictionnaire (objet) de mentions indexé par id
-        const mentionsById = Object.fromEntries(mentions.map((mention) => [mention.id, mention]));
-        return {
-          mentionsById,
-          mentionsList: mentions
-        };
-      });
-  }
-
-  /**
    * Recherche des formations selon des critères textuels
    * Endpoint : GET /api/rest/formations?q={query}&full-details=1
    * @param {Object} criteres - Critères de recherche { q: string }
@@ -186,8 +76,8 @@
 
   /**
    * Recherche de statistiques de candidatures via POST /api/rest/stats/search
-   * @param {Object} filters - Filtres de recherche (ex: { ifcs: [ifc] })
-   * @param {Object} harvest - Données à récolter (ex: { candidatures: true })
+   * @param {Object} filters - Filtres de recherche (ex: { formationIfcs: [ifc] })
+   * @param {Object} harvest - Données à récolter (ex: { typeStats: 'candidatures' })
    * @returns {Promise<Object>} Résultat des statistiques
    */
   function requestStats(filters, harvest) {
@@ -210,55 +100,19 @@
    */
 
   // Exportation des chargeurs individuels
-  window.MAINAPP.network.loadAcademies = loadAcademies;
-  window.MAINAPP.network.loadSecteurDisciplinaires = loadSecteurDisciplinaires;
-  window.MAINAPP.network.loadEtablissements = loadEtablissements;
-  window.MAINAPP.network.loadMentions = loadMentions;
   window.MAINAPP.network.loadFormations = loadFormations;
   window.MAINAPP.network.loadFormationByIfc = loadFormationByIfc;
-  window.MAINAPP.network.requestStats = requestStats;
-
-  /**
-   * Récupère uniquement les statistiques de candidatures d'une formation.
-   * Le filtre attendu par l'API est "formationIfcs" (un filtre "ifcs" est ignoré et renvoie toutes les formations),
-   * et typeStats: 'candidatures' évite de recevoir les milliers d'entrées d'insertion professionnelle.
-   * @param {string} ifc - Identifiant IFC de la formation
-   * @returns {Promise<Object>} Réponse de l'API ({ candidatures: [...] })
-   */
-  window.MAINAPP.network.loadCandidaturesByIfc = function (ifc) {
-    return requestStats({ formationIfcs: [ifc] }, { typeStats: 'candidatures' });
-  };
-
-  /**
-   * Récupère les statistiques de candidatures de plusieurs formations (ex. tous les parcours d'une formation) en une requête.
-   * @param {Array<string>} ifcs - Identifiants IFC des formations
-   * @returns {Promise<Object>} Réponse de l'API ({ candidatures: [...] })
-   */
-  window.MAINAPP.network.loadCandidaturesByIfcs = function (ifcs) {
-    return requestStats({ formationIfcs: ifcs }, { typeStats: 'candidatures' });
-  };
 
   /**
    * Récupère les candidatures de plusieurs formations avec les chiffres globaux ("general")
    * et le détail par formation précédente des candidats ("experience"), en une requête.
+   * Utilisé pour un master (master.html) et pour toutes les formations à la fois (accueil, ~1,4 Mo).
+   * Le filtre attendu par l'API est "formationIfcs" (un filtre "ifcs" est ignoré et renvoie toutes les formations),
+   * et typeStats: 'candidatures' évite de recevoir les milliers d'entrées d'insertion professionnelle.
    * @param {Array<string>} ifcs - Identifiants IFC des formations
    * @returns {Promise<Object>} Réponse de l'API ({ candidatures: [{ identifiants, general, experience }] })
    */
   window.MAINAPP.network.loadCandidaturesDetailleesByIfcs = function (ifcs) {
-    return requestStats(
-      { formationIfcs: ifcs },
-      { typeStats: 'candidatures', candidatureDetails: ['general', 'experience'] }
-    );
-  };
-
-  /**
-   * Récupère, pour une liste de formations, le détail des candidatures par formation précédente des candidats
-   * (licence générale, licence pro, master, autre, non inscrit), ainsi que les chiffres globaux ("general" : places, candidats...).
-   * Une seule requête pour toutes les formations (~1,4 Mo), utilisée par le filtre "Formation précédente" et le diagramme des promos.
-   * @param {Array<string>} ifcs - Identifiants IFC des formations
-   * @returns {Promise<Object>} Réponse de l'API ({ candidatures: [{ identifiants, experience: { lg3, lp3, master, autre, noninscrit } }] })
-   */
-  window.MAINAPP.network.loadCandidaturesExperience = function (ifcs) {
     return requestStats(
       { formationIfcs: ifcs },
       { typeStats: 'candidatures', candidatureDetails: ['general', 'experience'] }
@@ -286,32 +140,6 @@
    */
   window.MAINAPP.network.getLogoUrl = function (uai) {
     return uai ? `https://monmaster.gouv.fr/api/logo/${encodeURIComponent(uai)}` : null;
-  };
-
-  /**
-   * Charge l'ensemble des référentiels contextuels :
-   * académies, régions, secteurs disciplinaires, disciplines, établissements et mentions.
-   * @returns {Promise<{academiesById: Object, regionsById: Object, secteursDiscById: Object, disicplinesById: Object, etablissementsByUai: Object, mentionsById: Object}>}
-   */
-  window.MAINAPP.network.loadEntities = function () {
-    return Promise.all([
-      loadAcademies(),
-      loadSecteurDisciplinaires(),
-      loadEtablissements(),
-      loadMentions()
-    ]).then(([
-      { academiesById, regionsById },
-      { secteursDiscById, disicplinesById },
-      { etablissementsByUai },
-      { mentionsById }
-    ]) => ({
-      academiesById,
-      regionsById,
-      secteursDiscById,
-      disicplinesById,
-      etablissementsByUai,
-      mentionsById
-    }));
   };
 
 }());

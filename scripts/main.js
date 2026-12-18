@@ -9,110 +9,7 @@
 (function () {
 
   /* ==========================================================================
-     Section 1 : Traitement des statistiques de salaires (Démonstration ECharts)
-     ========================================================================== */
-
-  function creerMoyennesSalairesParAnneeRegionDiscipline() {
-    const { storage } = window.MAINAPP;
-    const stats = storage.get('stats', false);
-    if (!stats || !stats.insertionsPro) return;
-
-    const quadrupletsBruts = stats.insertionsPro
-      .filter(({ salaire }) => salaire && salaire.netMedianTempsPlein)
-      .map(({ identifiants, relations, salaire }) => [
-        identifiants.anneeCollecte,
-        relations.regionId,
-        relations.discIds,
-        salaire.netMedianTempsPlein
-      ])
-      .flatMap(([annee, regionId, discIds, salaire]) => (discIds || []).map((discId) => [annee, regionId, discId, salaire]));
-
-    const dicoQuadruplets = quadrupletsBruts.reduce((dico, [annee, regionId, discId, salaire]) => {
-      const key = `${annee}-${regionId}-${discId}`;
-      const entree = dico[key];
-      if (entree) {
-        entree.sommeSalaires += salaire;
-        entree.nbSalaires += 1;
-      } else {
-        dico[key] = {
-          annee,
-          regionId,
-          discId,
-          sommeSalaires: salaire,
-          nbSalaires: 1
-        };
-      }
-      return dico;
-    }, {});
-
-    const quadruplets = Object.values(dicoQuadruplets).map(({ annee, regionId, discId, sommeSalaires, nbSalaires }) => [
-      annee,
-      regionId,
-      discId,
-      Math.round(sommeSalaires / nbSalaires)
-    ]);
-
-    storage.set('salairesAnneeRegDisc', quadruplets);
-  }
-
-  function updateVisualisations({ updateSalaireHeatmap = false, updateSalaireLines = false }) {
-    const { viz, storage, vizDataPreprocessor } = window.MAINAPP;
-    const salaires = storage.get('salairesAnneeRegDisc', false);
-    const regions = storage.get('regionsById', false);
-    const disciplines = storage.get('disicplinesById', false);
-
-    if (!salaires || !regions || !disciplines) return;
-
-    if (updateSalaireHeatmap) {
-      const { regionNoms, disciplineNoms, salaires: triplets } = vizDataPreprocessor.prepareDataForSalaireHeatmap(
-        salaires,
-        regions,
-        disciplines
-      );
-      viz.updateSalaireHeatmapTitle(regionNoms.length, disciplineNoms.length);
-      viz.updateSalaireHeatmapData(regionNoms, disciplineNoms, triplets);
-    }
-    if (updateSalaireLines) {
-      const { legendes, annees, series, vizName } = vizDataPreprocessor.prepareDataForSalaireLines(
-        salaires,
-        regions,
-        disciplines,
-        storage.get('selectedDisciplineId', false),
-        storage.get('selectedRegionId', false)
-      );
-      viz.updateSalaireLinesTitle(vizName);
-      viz.updateSalaireLinesData(legendes, annees, series);
-    }
-  }
-
-  function onSelectDisciplineByNom(disciplineNom) {
-    const { storage } = window.MAINAPP;
-    const disciplines = storage.get('disicplinesById', false);
-    if (!disciplines) return;
-
-    const discipline = Object.values(disciplines).find(({ nom }) => nom === disciplineNom);
-    if (discipline) {
-      storage.set('selectedRegionId', null);
-      storage.set('selectedDisciplineId', discipline.id);
-      updateVisualisations({ updateSalaireLines: true });
-    }
-  }
-
-  function onSelectRegionByNom(regionNom) {
-    const { storage } = window.MAINAPP;
-    const regions = storage.get('regionsById', false);
-    if (!regions) return;
-
-    const region = Object.values(regions).find(({ nom }) => nom === regionNom);
-    if (region) {
-      storage.set('selectedRegionId', region.id);
-      storage.set('selectedDisciplineId', null);
-      updateVisualisations({ updateSalaireLines: true });
-    }
-  }
-
-  /* ==========================================================================
-     Section 2 : Gestion de l'Interface Catalogue M2Droit (HTML / CSS / JS)
+     Section 1 : Gestion de l'Interface Catalogue M2Droit (HTML / CSS / JS)
      ========================================================================== */
 
   /**
@@ -546,7 +443,7 @@
   }
 
   /* ==========================================================================
-     Section 3 : Modals
+     Section 2 : Modals
      ========================================================================== */
 
   /**
@@ -560,7 +457,7 @@
   }
 
   /* ==========================================================================
-     Section 4 : Fonction principale et initialisation
+     Section 3 : Fonction principale et initialisation
      ========================================================================== */
 
   /**
@@ -576,7 +473,7 @@
 
   /**
    * Affiche le diagramme en anneau "Typologie des masters par taille de promo"
-   * @param {Object} reponse - réponse de network.loadCandidaturesExperience() (bloc "general" : nombre de places)
+   * @param {Object} reponse - réponse de network.loadCandidaturesDetailleesByIfcs() (bloc "general" : nombre de places)
    */
   function afficherTypologiePromos(reponse) {
     var { vizDataPreprocessor, viz } = window.MAINAPP;
@@ -593,7 +490,7 @@
 
   /**
    * Affiche le top 10 des parcours de sciences politiques ayant reçu le plus de candidatures
-   * @param {Object} reponse - réponse de network.loadCandidaturesExperience() (bloc "general" : nombre de candidats)
+   * @param {Object} reponse - réponse de network.loadCandidaturesDetailleesByIfcs() (bloc "general" : nombre de candidats)
    */
   function afficherTopSciencesPolitiques(reponse) {
     var { vizDataPreprocessor, viz, storage } = window.MAINAPP;
@@ -619,7 +516,7 @@
     var { network, vizDataPreprocessor } = window.MAINAPP;
     var select = document.getElementById(FILTER_IDS.formationPrecedente);
 
-    network.loadCandidaturesExperience(formations.map(function (f) { return f.ifc; }))
+    network.loadCandidaturesDetailleesByIfcs(formations.map(function (f) { return f.ifc; }))
       .then(function (reponse) {
         filieresAdmisesByIfc = vizDataPreprocessor.buildFilieresAdmisesByIfc(reponse);
         afficherTypologiePromos(reponse);
@@ -658,8 +555,7 @@
 
   /**
    * Fonction main() : point d'entrée de l'application
-   * Charge les données de référence, puis les formations depuis l'API,
-   * les normalise et les affiche dans le catalogue.
+   * Charge les formations depuis l'API, les normalise et les affiche dans le catalogue.
    */
   function main() {
     var { network, storage, vizDataPreprocessor } = window.MAINAPP;
@@ -669,31 +565,17 @@
     // 0. Restaurer les filtres / la page si l'utilisateur revient de la page détail d'un master
     var restoredPage = restoreCatalogueState();
 
-    // 1. Charger les entités de référence (académies, régions, disciplines, etc.)
-    network.loadEntities()
-      .then(function (entities) {
-        // Stocker les référentiels en mémoire
-        storage.set('academiesById', entities.academiesById);
-        storage.set('regionsById', entities.regionsById);
-        storage.set('secteursDiscById', entities.secteursDiscById);
-        storage.set('disicplinesById', entities.disicplinesById);
-        storage.set('etablissementsByUai', entities.etablissementsByUai);
-        storage.set('mentionsById', entities.mentionsById);
-
-        console.log('[M2Droit] Référentiels chargés avec succès.');
-
-        // 2. Charger toutes les formations de droit
-        return network.loadFormations({ q: 'droit' });
-      })
+    // 1. Charger toutes les formations de droit
+    network.loadFormations({ q: 'droit' })
       .then(function (rawFormations) {
         console.log('[M2Droit] ' + rawFormations.length + ' formations reçues de l\'API.');
 
-        // 3. Normaliser chaque formation via le vizDataPreprocessor
+        // 2. Normaliser chaque formation via le vizDataPreprocessor
         var formations = rawFormations
           .map(function (item) { return vizDataPreprocessor.formatFormationItem(item); })
           .filter(function (f) { return f !== null; });
 
-        // 4. Stocker les formations normalisées (un élément par parcours), puis regroupées par formation
+        // 3. Stocker les formations normalisées (un élément par parcours), puis regroupées par formation
         // (mention + établissement + ville) pour afficher une seule carte par formation
         storage.set('formations', formations);
         var formationsGroupees = vizDataPreprocessor.grouperParcoursParFormation(formations);
@@ -702,7 +584,7 @@
 
         console.log('[M2Droit] ' + formations.length + ' parcours regroupés en ' + formationsGroupees.length + ' formations.');
 
-        // 5. Remplir la liste des mentions à partir des formations chargées
+        // 4. Remplir la liste des mentions à partir des formations chargées
         var mentions = Array.from(new Set(formations.map(function (f) { return f.mention; })))
           .sort(function (a, b) { return a.localeCompare(b, 'fr'); });
         remplirSelect(FILTER_IDS.mention, mentions.map(function (m) { return { value: m, label: m }; }));
@@ -720,10 +602,10 @@
             });
         }
 
-        // 6. Charger en arrière-plan les formations précédentes des admis (filtre "Formation précédente")
+        // 5. Charger en arrière-plan les formations précédentes des admis (filtre "Formation précédente")
         chargerFormationsPrecedentes(formations, restoredPage);
 
-        // 7. Ne pas afficher toutes les cartes directement :
+        // 6. Ne pas afficher toutes les cartes directement :
         // afficher uniquement si l'utilisateur a cliqué sur "Afficher tous les masters", saisi un filtre
         // (y compris pendant le chargement) ou revient de la page détail avec des résultats affichés.
         // Une formation précédente restaurée attend son chargement (voir chargerFormationsPrecedentes).
@@ -828,7 +710,7 @@
   }
 
   /* ==========================================================================
-     Section 5 : Bootstrap — démarrage de l'application au chargement du DOM
+     Section 4 : Bootstrap — démarrage de l'application au chargement du DOM
      ========================================================================== */
 
   document.addEventListener('DOMContentLoaded', main);

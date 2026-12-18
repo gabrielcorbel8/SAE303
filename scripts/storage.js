@@ -51,54 +51,6 @@
     MEMORY_STORAGE[key] = value;
   };
 
-  /**
-   * Supprime une clé et sa valeur si la clé est présente. Ne fait rien sinon.
-   * @param {*} key clé
-   */
-  window.MAINAPP.storage.delete = function (key) {
-    if (!key) {
-      throw new Error('Clé manquante.');
-    }
-    if (key in MEMORY_STORAGE) {
-      delete MEMORY_STORAGE[key];
-    }
-  };
-
-  /**
-   * Informe si la clé est présente ou non.
-   * @param {*} key clé
-   * @returns {boolean} true si la clé est présente, false sinon
-   */
-  window.MAINAPP.storage.has = function (key) {
-    if (!key) {
-      throw new Error('Clé manquante.');
-    }
-    return key in MEMORY_STORAGE;
-  };
-
-  /**
-   * Retourne la liste des clés présentes
-   * @returns {Array<string>} le tableau de clés
-   */
-  window.MAINAPP.storage.keys = function () {
-    return Object.keys(MEMORY_STORAGE);
-  };
-
-  /**
-   * Réinitialise l'ensemble du stockage mémoire
-   */
-  window.MAINAPP.storage.clear = function () {
-    Object.keys(MEMORY_STORAGE).forEach((k) => delete MEMORY_STORAGE[k]);
-  };
-
-  /**
-   * Retourne une copie de l'ensemble du stockage
-   * @returns {Object} copie de l'objet de stockage
-   */
-  window.MAINAPP.storage.getAll = function () {
-    return { ...MEMORY_STORAGE };
-  };
-
   /*
   Stockage de session (sessionStorage du navigateur) : contrairement au stockage mémoire, il survit au changement de page
   (ex. : aller sur master.html puis revenir au catalogue) et disparaît à la fermeture de l'onglet.
